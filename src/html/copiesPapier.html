@@ -1,0 +1,86 @@
+<!-- src/html/copiesPapier.html — Copies papier (XEdu au téléphone, mode Web sur un serveur XEdu)
+     La seconde entrée de l'appli du téléphone, à côté de « Correction en salle » (suiviAtelier.html) : on
+     photographie les copies papier, elles partent au serveur XEdu rangées par parcours, et le fichier XEdu qui a ce
+     parcours les fait entrer dans « Copies à corriger ». Voir, dans XSpro, docs/etude-xedu-web-independant.md
+     (§ 10 bis, lot 4) et xedu/README.md. -->
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Copies papier</title>
+    <link rel="icon" href="data:,">
+    <link rel="manifest" href="../../mobile/manifest.webmanifest">
+    <meta name="theme-color" content="#1b4f72">
+    <meta name="mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="default">
+    <link rel="apple-touch-icon" href="../../mobile/icones/apple-touch-icon-180.png">
+
+    <script>window._ELECTRON_DEPTH = 2;</script>
+    <script src="../../src/js/config.js"></script>
+    <link rel="stylesheet" href="../../src/assets/css/style.css">
+    <script src="../../src/js/parcours.js"></script>
+    <script src="../../src/js/storage.js"></script>
+    <script src="../../src/js/qrCharge.js"></script>
+    <script src="../../src/js/atelier/copiesPapier.js"></script>
+    <style>
+        body { background: #eef4f8; margin: 0; padding: 0; }
+        .cp-page { max-width: 560px; margin: 0 auto; padding: 0.75rem; }
+        .cp-titre { display: flex; align-items: center; justify-content: space-between; gap: 0.5rem; font-size: 1.15rem;
+                    font-weight: 700; color: #1b4f72; margin: 0.5rem 0 1rem 0; }
+        .cp-titre a { font-size: 0.8rem; font-weight: 600; color: #1b4f72; }
+        .cp-barre { display: flex; justify-content: space-between; align-items: center; gap: 0.5rem; background: #1b4f72;
+                    color: white; border-radius: 8px; padding: 0.5rem 0.75rem; font-size: 0.8rem; margin-bottom: 0.75rem; }
+        .cp-carte { background: white; border-radius: 10px; padding: 1rem; box-shadow: 0 2px 6px rgba(0,0,0,0.08); margin-bottom: 0.75rem; }
+        .cp-carte h2 { font-size: 1rem; margin: 0 0 0.75rem 0; color: #1b4f72; }
+        .cp-label { display: block; font-size: 0.85rem; font-weight: 600; color: #34495e; margin: 0.5rem 0 0.3rem 0; }
+        .cp-aide { font-size: 0.8rem; color: #5d6d7e; margin: 0.3rem 0 0 0; }
+        select, .cp-bouton { width: 100%; box-sizing: border-box; font-size: 1rem; padding: 0.7rem; border-radius: 8px; }
+        select { border: 1px solid #bcc9d4; background: white; }
+        .cp-bouton { background: #1b4f72; color: white; border: none; font-weight: 700; cursor: pointer; margin-top: 0.75rem; }
+        .cp-bouton:disabled { opacity: 0.5; }
+        .cp-liste { list-style: none; padding: 0; margin: 0; }
+        .cp-liste li { display: flex; justify-content: space-between; align-items: center; gap: 0.5rem; padding: 0.55rem 0;
+                       border-bottom: 1px solid #eef2f5; font-size: 0.85rem; }
+        .cp-liste li:last-child { border-bottom: none; }
+        .cp-etat { white-space: nowrap; font-weight: 600; font-size: 0.8rem; }
+        .cp-etat.file { color: #b9770e; } .cp-etat.envoyee { color: #2471a3; } .cp-etat.relevee { color: #1e8449; } .cp-etat.erreur { color: #c0392b; }
+        .cp-message { font-size: 0.85rem; margin: 0.5rem 0 0 0; }
+        .cp-message.erreur { color: #c0392b; }
+        [hidden] { display: none !important; }
+    </style>
+</head>
+<body>
+    <div class="cp-page">
+        <div class="cp-titre"><span>📄 Copies papier</span><a href="suiviAtelier.html">✍️ Correction en salle</a></div>
+        <div class="cp-barre"><span id="cp-formateur">…</span><span id="cp-reseau"></span></div>
+
+        <div class="cp-carte" id="cp-indisponible" hidden>
+            <p id="cp-indisponible-texte"></p>
+        </div>
+
+        <div class="cp-carte" id="cp-prendre" hidden>
+            <h2>Photographier des copies</h2>
+            <label class="cp-label" for="cp-parcours">Parcours, si la copie n'a pas de QRCode</label>
+            <select id="cp-parcours"></select>
+            <p class="cp-aide">Le QRCode imprimé sur la copie désigne lui-même son parcours ; sans lui, la copie va dans le
+                parcours choisi ici, et le bureau la rapprochera de l'apprenant.</p>
+            <input type="file" id="cp-fichiers" accept="image/*,application/pdf" capture="environment" multiple hidden>
+            <button type="button" class="cp-bouton" id="cp-photographier">📷 Photographier une copie</button>
+            <button type="button" class="cp-bouton" id="cp-choisir" style="background:#5d6d7e">🖼️ Choisir des photos ou un PDF</button>
+            <p class="cp-message" id="cp-message" hidden></p>
+        </div>
+
+        <div class="cp-carte" id="cp-suivi" hidden>
+            <h2>Envois</h2>
+            <ul class="cp-liste" id="cp-liste"></ul>
+            <p class="cp-aide">Les photos attendent ici sans réseau et partent d'elles-mêmes dès qu'il revient. Une copie
+                « relevée » est arrivée dans « Copies à corriger » ; elle est alors effacée du serveur.</p>
+        </div>
+    </div>
+<script>
+    document.addEventListener('DOMContentLoaded', () => CopiesPapier.init());
+</script>
+</body>
+</html>

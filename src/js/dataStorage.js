@@ -152,7 +152,19 @@ class DataStorage {
         // anonyme ne lit pas "{slug}:teacher:users_list" ; direct partout ailleurs.
         const parPont = !!(typeof Parcours !== 'undefined' && Parcours.utiliserPont && await Parcours.utiliserPont());
         let user;
-        if (parPont && typeof window.StudentProgressBridge !== 'undefined') {
+        const p = window._storageProvider;
+        if (window._storageBackend === 'xedu' && p && typeof p.eleveMoi === 'function' && typeof Parcours !== 'undefined'
+            && sessionStorage.getItem('teacher_authenticated') !== 'true') {
+            // Serveur XEdu : il vérifie lui-même le jeton (la liste des inscrits ne quitte pas le serveur). Une panne
+            // remonte comme telle, pour ne pas déconnecter l'apprenant à tort.
+            let result;
+            try { result = await p.eleveMoi(Parcours.slug, token); }
+            catch (e) {
+                if (e && e.code === 'PARCOURS_INTROUVABLE') { result = { found: false }; }
+                else { const panne = new Error(e && e.message); panne.serviceIndisponible = true; throw panne; }
+            }
+            user = result.found ? { id: token, name: result.name, class: result.class, type: 'student' } : null;
+        } else if (parPont && typeof window.StudentProgressBridge !== 'undefined') {
             const result = await window.StudentProgressBridge.whoami(Parcours.slug, token);
             // Une panne remonte comme telle : renvoyer null ferait croire a un
             // jeton invalide et declencherait une deconnexion imméritée.

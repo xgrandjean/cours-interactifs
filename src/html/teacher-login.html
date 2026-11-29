@@ -148,11 +148,23 @@
         // Phase 6 côté prérequis externes).
         // ════════════════════════════════════════════════════════════════════
 
+        // Serveur XEdu : où aller une fois connecté — ?retour=<page du site> (le Suivi atelier, l'appli du téléphone),
+        // sinon le tableau de bord. Jamais une adresse hors du site.
+        function pageApresConnexionXedu() {
+            const base = (window.BASE || '');
+            const retour = new URLSearchParams(window.location.search).get('retour') || '';
+            if (retour.startsWith(base + '/') && !retour.startsWith('//') && !/[\\\r\n]/.test(retour)) return retour;
+            return base + '/src/html/teacher.html';
+        }
+
         function startGithubOAuth(backend) {
             const p = window._storageProvider;
             const redirectUrl = window.location.href.split('#')[0];
 
-            if (backend === 'supabase') {
+            if (backend === 'xedu') {
+                // Le serveur revient sur cette page (cookie de session posé), qui reconnaît alors le formateur.
+                p.connexionGithub(window.location.pathname + window.location.search);
+            } else if (backend === 'supabase') {
                 window.location.href = p._url + '/auth/v1/authorize?provider=github&redirect_to=' + encodeURIComponent(redirectUrl);
             } else if (backend === 'appwrite') {
                 window.location.href = p._endpoint + '/account/sessions/oauth2/github'
@@ -170,6 +182,26 @@
          */
         async function handleOAuthCallback(backend) {
             const p = window._storageProvider;
+
+            if (backend === 'xedu') {
+                // Le serveur a posé son cookie au retour de GitHub (ou lors d'une visite précédente) : on lui demande
+                // qui est connecté. Pas de session : chargement de page normal.
+                let moi;
+                try { moi = await p.authMoi(); } catch (e) { return false; }
+                if (!moi || !moi.connecte) return false;
+                if (moi.statut !== 'approuve') {
+                    showError(moi.statut === 'refuse'
+                        ? '⛔ Ce compte GitHub (' + moi.login + ') n\'a pas été accepté sur ce serveur.'
+                        : '⏳ Compte GitHub ' + moi.login + ' reçu : un administrateur du serveur doit l\'approuver avant le premier accès.');
+                    return false;
+                }
+                sessionStorage.setItem('teacher_authenticated', 'true');
+                sessionStorage.setItem('teacher_role', 'formateur');
+                sessionStorage.setItem('teacher_name', moi.login || 'Formateur');
+                if (moi.admin) sessionStorage.setItem('xedu_admin', 'true'); else sessionStorage.removeItem('xedu_admin');
+                window.location.replace(pageApresConnexionXedu());
+                return true;
+            }
 
             if (backend === 'supabase') {
                 // Flux implicite Supabase : le jeton revient dans le FRAGMENT
@@ -261,7 +293,7 @@
             if (mode !== 'web') return; // déploiement personnel : formulaire mot de passe
 
             const backend = window._storageBackend;
-            if (backend !== 'supabase' && backend !== 'appwrite') return; // pas de base cloud : rien à faire
+            if (backend !== 'supabase' && backend !== 'appwrite' && backend !== 'xedu') return; // pas de base cloud : rien à faire
 
             const handled = await handleOAuthCallback(backend);
             if (handled) return; // déjà redirigé vers teacher.html

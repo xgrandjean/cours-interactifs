@@ -39,12 +39,14 @@
 
 'use strict';
 
-const SW_VERSION = '2026-09-02';        // diagnostic seulement — rien n'en dépend
+const SW_VERSION = '2026-11-29';        // diagnostic seulement — rien n'en dépend
 
 // Le worker n'a pas accès à window.BASE : il déduit sa racine de sa propre adresse.
 // '/cours-interactifs/' sur GitHub Pages, '/' en local.
 const RACINE = new URL('./', self.location).pathname;
 const PAGE   = RACINE + 'src/html/suiviAtelier.html';
+// Les pages de l'appli du téléphone : « Correction en salle », et « Copies papier » (serveur XEdu, 29/11/2026).
+const PAGES  = new Set([PAGE, RACINE + 'src/html/copiesPapier.html']);
 const COURS  = RACINE + 'parcours/cours.json';
 
 const CACHE  = 'correction-en-salle';   // nom stable : réconcilié, jamais versionné
@@ -63,8 +65,13 @@ const COQUILLE_LEGERE = [
     'src/js/aide.js',
     'src/js/core/bareme.js',
     'src/js/progressManager.js',
+    'src/js/vendor/marked.umd.js',
+    'src/js/core/reponseFormatee.js',
     'src/js/atelier/suiviAtelier.js',
+    'src/html/copiesPapier.html',
+    'src/js/atelier/copiesPapier.js',
     'storage/config.json',
+    'storage/provider.xedu.js',
     // Les trois providers : config.json choisit au runtime, et deploySite() (XSpro)
     // peut le basculer. Manquer celui qui sera choisi coûterait le hors-ligne.
     'storage/provider.supabase.js',
@@ -175,7 +182,7 @@ self.addEventListener('activate', event => {
 function vientDeLaPage(requete) {
     if (!requete.referrer) return false;
     try {
-        return new URL(requete.referrer).pathname === PAGE;
+        return PAGES.has(new URL(requete.referrer).pathname);
     } catch (_) {
         return false;
     }
@@ -224,7 +231,7 @@ self.addEventListener('fetch', event => {
 
     // La navigation vers la page doit TOUJOURS être traitée : Chrome n'offre
     // l'installation que si un fetch du worker répond réellement pour start_url.
-    const navigation = requete.mode === 'navigate' && url.pathname === PAGE;
+    const navigation = requete.mode === 'navigate' && PAGES.has(url.pathname);
 
     if (!navigation) {
         if (!COQUILLE.has(url.pathname)) return;     // hors coquille : passe-plat
@@ -233,7 +240,7 @@ self.addEventListener('fetch', event => {
 
     // suiviAtelier.js pose ?parcours=… par replaceState : sans normalisation, une entrée
     // de cache s'accumulerait par parcours. On range et on relit sous l'URL nue.
-    event.respondWith(reseauPuisCache(event, requete, navigation ? PAGE : url.pathname));
+    event.respondWith(reseauPuisCache(event, requete, url.pathname));
 
     // cours.json n'est presque jamais demandé en ligne (le provider répond avant), donc
     // le write-through ne le touche jamais : sans ceci, sa copie vieillirait sans fin.

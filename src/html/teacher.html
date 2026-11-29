@@ -210,6 +210,8 @@
     <script src="../../src/js/core/utils.js"></script>
     
     <!-- Modules du tableau de bord -->
+    <script src="../../src/js/vendor/marked.umd.js"></script>
+    <script src="../../src/js/core/reponseFormatee.js"></script>
     <script src="../../src/js/correctionModal.js"></script>
 
     <!-- Feuille de consignes imprimable (mode Consigne) : le condensat SHA-256, le format
@@ -292,7 +294,7 @@
                 sourceLabel.textContent = 'Cache (' + (info.source || '?') + ')';
                 sourceLabel.style.color = '#c0392b';
             } else if (info.source === 'provider') {
-                const BACKEND_LABELS = { supabase: 'Supabase', appwrite: 'Appwrite', sqlite: 'SQLite', electron: 'Electron' };
+                const BACKEND_LABELS = { supabase: 'Supabase', appwrite: 'Appwrite', xedu: 'Serveur XEdu', sqlite: 'SQLite', electron: 'Electron' };
                 const backendName = BACKEND_LABELS[window._storageBackend] || 'BDD';
                 sourceDot.style.background = '#3498db';
                 sourceLabel.textContent = 'Provider (' + backendName + ')';

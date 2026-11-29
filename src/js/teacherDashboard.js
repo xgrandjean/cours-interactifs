@@ -136,6 +136,7 @@ class TeacherDashboard {
         const BACKEND_LABELS = {
             supabase: 'Supabase',
             appwrite: 'Appwrite',
+            xedu:     'Serveur XEdu',
             sqlite:   'SQLite',
             electron: 'Electron (local)',
         };

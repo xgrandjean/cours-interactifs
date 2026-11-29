@@ -13,6 +13,13 @@ permissions:
   pages: write
   id-token: write
 
+# Une publication par XPro lance deux runs du meme commit (push + workflow_dispatch).
+# Lances ensemble, l'un echouait parfois sur « No artifacts named github-pages ».
+# Ici ils passent l'un apres l'autre ; aucun n'est annule (XPro attend le sien).
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
 jobs:
   deploy:
     runs-on: ubuntu-latest

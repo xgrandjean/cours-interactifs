@@ -168,7 +168,18 @@
             }
 
             let found;
-            if (shouldUseProgressBridge(provider)) {
+            if (window._storageBackend === 'xedu') {
+                // Serveur XEdu : il vérifie lui-même le jeton (la liste des inscrits ne quitte pas le serveur).
+                try {
+                    const result = await provider.eleveMoi(slug, token);
+                    found = result.found ? { id: token, name: result.name } : null;
+                } catch (e) {
+                    if (e && e.code === 'PARCOURS_INTROUVABLE') { showError('Ce parcours n\'est pas publié sur ce site.\nVérifiez le lien donné par votre professeur.'); return; }
+                    console.error('[login] serveur XEdu injoignable :', e && e.message);
+                    showError('Service momentanément indisponible. Réessayez dans quelques instants.');
+                    return;
+                }
+            } else if (shouldUseProgressBridge(provider)) {
                 const result = await window.StudentProgressBridge.whoami(slug, token);
                 // Panne du service : ne pas dire « jeton invalide », ce serait
                 // faux et l'apprenant chercherait une faute qu'il n'a pas commise.

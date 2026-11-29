@@ -802,6 +802,17 @@ async function loadProvider() {
             );
             console.log('[storage] _parcoursProvider (Appwrite) → collectionId: parcours_data');
 
+        } else if (providerName === 'xedu') {
+            // Le serveur XEdu (mode Web sans Appwrite ni Supabase, 29/11/2026) : même origine que le site, le
+            // formateur par le cookie du serveur, l'apprenant par son jeton. Voir storage/provider.xedu.js.
+            if (typeof XeduProvider === 'undefined') {
+                console.log('[storage] Injection script: provider.xedu.js');
+                await injectScript(storagePath('provider.xedu.js'));
+            }
+            provider = new XeduProvider(Object.assign({}, config.xedu || {}, { magasin: 'app' }));
+            window._parcoursProvider = new XeduProvider(Object.assign({}, config.xedu || {}, { magasin: 'parcours' }));
+            console.log('[storage] XeduProvider instancié → url:', (config.xedu || {}).url || 'api/ (par défaut)');
+
         } else if (providerName === 'sqlite') {
             if (typeof SQLiteProvider === 'undefined') {
                 console.log('[storage] Injection script: provider.sqlite.js');
@@ -870,7 +881,7 @@ async function loadProvider() {
             }
 
         } else {
-            throw new Error('Provider inconnu: "' + providerName + '". Valeurs supportées: supabase, appwrite, sqlite, electron.');
+            throw new Error('Provider inconnu: "' + providerName + '". Valeurs supportées: supabase, appwrite, xedu, sqlite, electron.');
         }
 
         window._storageProvider = provider;

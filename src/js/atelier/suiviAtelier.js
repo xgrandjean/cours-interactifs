@@ -65,12 +65,17 @@ const SuiviAtelier = {
         this.slug = new URLSearchParams(window.location.search).get('parcours') || '';
         this._brancher();
 
+        // Serveur XEdu (mode Web) : pas de mot de passe, la session GitHub du formateur. Déjà connecté (cookie du
+        // serveur) : on entre ; sinon, la page de connexion, qui revient ici.
+        if (sessionStorage.getItem('teacher_authenticated') !== 'true' && await this._entrerParXedu()) return;
+
         if (sessionStorage.getItem('teacher_authenticated') !== 'true') {
             this._ecran('acces');
             this._indicerMotDePasseParDefaut();
             return;
         }
         await this._chargerIdentite();
+        this._lienCopiesPapier();
 
         if (!this.slug) return this._parcours();
         this._ecran('code');
@@ -118,10 +123,53 @@ const SuiviAtelier = {
         document.querySelectorAll('[data-retour-code]').forEach(bouton => {
             bouton.addEventListener('click', () => this._ecran('code'));
         });
-        document.getElementById('btn-deconnexion').addEventListener('click', () => {
+        document.getElementById('btn-deconnexion').addEventListener('click', async () => {
             sessionStorage.removeItem('teacher_authenticated');
+            if (window._storageBackend === 'xedu' && window._storageProvider && window._storageProvider.sortir) {
+                await window._storageProvider.sortir();
+            }
             window.location.reload();
         });
+    },
+
+    /**
+     * La seconde entrée de l'appli du téléphone, « Copies papier » (copiesPapier.html) : seulement sur un serveur
+     * XEdu, où les photos des copies partent au serveur et entrent dans « Copies à corriger » du fichier XEdu.
+     */
+    async _lienCopiesPapier() {
+        try { await storage.init(); } catch (_) { return; }
+        if (window._storageBackend !== 'xedu' || document.getElementById('btn-copies-papier')) return;
+        const quitter = document.getElementById('btn-deconnexion');
+        if (!quitter || !quitter.parentElement) return;
+        const bouton = document.createElement('button');
+        bouton.type = 'button';
+        bouton.id = 'btn-copies-papier';
+        bouton.textContent = '📄 Copies papier';
+        bouton.addEventListener('click', () => { window.location.href = 'copiesPapier.html'; });
+        quitter.parentElement.insertBefore(bouton, quitter);
+    },
+
+    /**
+     * Sur le serveur XEdu, l'entrée se fait par la session GitHub du formateur. Rend vrai si la page a été confiée à
+     * la suite (formateur reconnu et init relancée, ou départ vers la page de connexion) ; faux hors serveur XEdu.
+     */
+    async _entrerParXedu() {
+        try { await storage.init(); } catch (_) { return false; }
+        if (window._storageBackend !== 'xedu') return false;
+        let moi = null;
+        try { moi = await window._storageProvider.authMoi(); } catch (_) { moi = null; }
+        if (moi && moi.connecte && moi.statut === 'approuve') {
+            sessionStorage.setItem('teacher_authenticated', 'true');
+            sessionStorage.setItem('teacher_role', 'formateur');
+            sessionStorage.setItem('teacher_name', moi.login || 'Formateur');
+            await this._chargerIdentite();
+            this._lienCopiesPapier();
+            if (!this.slug) this._parcours(); else this._ecran('code');
+            return true;
+        }
+        const ici = window.location.pathname + window.location.search;
+        window.location.replace((window.BASE || '') + '/src/html/teacher-login.html?retour=' + encodeURIComponent(ici));
+        return true;
     },
 
     /** Affiche un seul écran à la fois — l'outil est une suite de gestes, pas un menu. */
@@ -788,10 +836,16 @@ const SuiviAtelier = {
         // compte rendu (voir AtelierQuestion._compteRenduPerdu) : ne pas le montrer comme
         // s'il s'agissait du travail de l'apprenant.
         const perdu = ['acquis', 'en_cours', 'non_acquis'].includes(donnees.answer);
-        document.getElementById('eval-compte-rendu').textContent = perdu
-            ? '— compte rendu non enregistré (seul l\'auto-positionnement a été transmis) : à faire ressaisir —'
-            : donnees.answer
-              || (rituel ? '— aucun compte rendu enregistré —' : '— aucune réponse enregistrée —');
+        const blocCompteRendu = document.getElementById('eval-compte-rendu');
+        if (!perdu && window.ReponseFormatee?.estFormatee(donnees) && donnees.answer) {
+            // ✎ L'apprenant a laissé « Aperçu formaté » : rendu nettoyé, repère qui rebascule au brut.
+            blocCompteRendu.innerHTML = window.ReponseFormatee.afficherReponse(donnees.answer, true);
+        } else {
+            blocCompteRendu.textContent = perdu
+                ? '— compte rendu non enregistré (seul l\'auto-positionnement a été transmis) : à faire ressaisir —'
+                : donnees.answer
+                  || (rituel ? '— aucun compte rendu enregistré —' : '— aucune réponse enregistrée —');
+        }
         // L'auto-positionnement est un geste du rituel Atelier : hors de ce rituel il
         // n'existe pas, et afficher « Il s'estime : — » ne ferait qu'encombrer.
         document.getElementById('eval-bloc-positionnement').hidden = !(estConsigne && modeAtelier);
