@@ -67,7 +67,8 @@ const SuiviAtelier = {
 
         // Serveur XEdu (mode Web) : pas de mot de passe, la session GitHub du formateur. Déjà connecté (cookie du
         // serveur) : on entre ; sinon, la page de connexion, qui revient ici.
-        if (sessionStorage.getItem('teacher_authenticated') !== 'true' && await this._entrerParXedu()) return;
+        // Toujours, même si l'onglet se croit connecté : un autre formateur a pu se connecter dans ce navigateur.
+        if (await this._entrerParXedu()) return;
 
         if (sessionStorage.getItem('teacher_authenticated') !== 'true') {
             this._ecran('acces');

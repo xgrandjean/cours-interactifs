@@ -496,6 +496,8 @@ async function initChapterPage() {
         console.log('👨‍🏫 Mode formateur — affichage de la progression en lecture seule');
         ChapterUI.initializeStats();
         ChapterUI.applyChapterMode();
+        // 📖 Réduire / afficher les blocs de cours (chapter/chapterCoursReduits.js).
+        window.ChapterCoursReduits?.init();
 
         // Vue formateur : ordre publié, jamais tiré au sort — il a besoin d'une
         // référence stable, pas de l'ordre vu par tel apprenant.
@@ -508,6 +510,8 @@ async function initChapterPage() {
             ChapterUI.updateAllProgressIndicators();
             window.AtelierQuestion?.init();
             window.QRQuestion?.init();
+            // 🖨️ Imprimer la copie de l'apprenant (chapter/chapterImpression.js).
+            window.ChapterImpression?.init();
         }, 500);
         return;
     }
@@ -588,6 +592,9 @@ async function initChapterPage() {
     // 🤖 Anti-IA : les énoncés quittent la page avant qu'elle soit révélée — ils ne
     //    doivent jamais s'afficher, même un instant (cf. chapter/chapterAntiIA.js).
     window.ChapterAntiIA?.init();
+    // 📖 Réduire / afficher les blocs de cours : avant la révélation, pour qu'un cours
+    //    laissé réduit ne s'affiche pas un instant (chapter/chapterCoursReduits.js).
+    window.ChapterCoursReduits?.init();
     window.ChapterPagination?.init();
     window.ChapterOrdre?.reveler();
 
@@ -615,6 +622,9 @@ async function initChapterPage() {
         //    (l'AR arrive souvent après le rendu — cf. "mode atelier AR.md" §3.1).
         window.AtelierQuestion?.init();
         window.QRQuestion?.init();
+        // 🖨️ Imprimer le chapitre, avec ou sans les cours (chapter/chapterImpression.js) :
+        //    après la restauration, puisque les réponses s'impriment telles qu'affichées.
+        window.ChapterImpression?.init();
     }, 500);
 }
 

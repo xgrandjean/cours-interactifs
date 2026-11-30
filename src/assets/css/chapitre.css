@@ -1150,3 +1150,36 @@
 .entrainement-rep.attendue { color: #155724; }
 .entrainement-explication { font-size: 0.9rem; margin-top: 0.3rem; color: #495057; }
 .entrainement-actions { display: flex; gap: 0.5rem; justify-content: flex-end; flex-wrap: wrap; margin-top: 1rem; }
+
+/* ============================================
+   COURS RÉDUITS (chapter/chapterCoursReduits.js)
+   Réduit, un cours ne montre plus que sa barre et sa coche de lecture.
+   ============================================ */
+.cours-repli {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 1rem;
+    margin: -0.75rem 0 1rem;
+    padding: 0.35rem 0.5rem;
+    border-bottom: 1px solid #e3e8ed;
+    cursor: pointer;
+    user-select: none;
+    color: #2c3e50;
+    border-radius: 6px;
+}
+.cours-repli:hover, .cours-repli:focus-visible { background: #f0f4f8; outline: none; }
+.cours-repli-titre {
+    font-weight: 600;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    min-width: 0;
+}
+.cours-repli-action { flex: 0 0 auto; font-size: 0.9rem; color: #3498db; white-space: nowrap; }
+
+.course-content.cours-reduit { padding-top: 1rem; padding-bottom: 1rem; }
+.course-content.cours-reduit .cours-repli { margin: 0; border-bottom: none; }
+/* Tout le cours part, sauf la coche « J'ai lu et compris » / « ✓ Validé ». */
+.course-content.cours-reduit .content-box > :not(.course-validation) { display: none !important; }
+.course-content.cours-reduit .course-validation { margin-top: 0.5rem !important; }

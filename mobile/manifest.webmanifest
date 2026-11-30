@@ -1,8 +1,8 @@
 {
   "id": "suivi-atelier",
-  "name": "Correction en salle",
-  "short_name": "Correction",
-  "description": "Corriger les questions des apprenants en circulant dans la salle : scan du QRCode, code de validation, ou navigation par liste.",
+  "name": "XEdu — Correction en salle et copies papier",
+  "short_name": "XEdu",
+  "description": "XEdu au téléphone : corriger les questions des apprenants en circulant dans la salle (scan du QRCode, code de validation, ou liste) et photographier les copies papier.",
   "lang": "fr",
   "dir": "ltr",
 

@@ -197,6 +197,21 @@ class TeacherDashboard {
 
 
     async displayTeacherName() {
+        // Serveur XEdu : le formateur est celui de la session du serveur (son cookie fait foi). Un autre formateur a pu
+        // se connecter dans ce navigateur depuis que l'onglet a posé teacher_name (poste partagé) : on reprend son nom ;
+        // plus de session du tout, retour à la connexion. Les données, elles, suivent toujours le cookie.
+        try { await storage.init(); } catch (_) { /* repli : le nom de l'onglet */ }
+        const p = window._storageProvider;
+        if (window._storageBackend === 'xedu' && p && typeof p.authMoi === 'function') {
+            let moi = null;
+            try { moi = await p.authMoi(); } catch (_) { moi = null; }
+            if (moi && (!moi.connecte || moi.statut !== 'approuve')) {
+                sessionStorage.removeItem('teacher_authenticated');
+                window.location.replace((window.BASE || '') + '/src/html/teacher-login.html');
+                return;
+            }
+            if (moi && moi.login) sessionStorage.setItem('teacher_name', moi.login);
+        }
         const display = document.getElementById('teacher-name-display');
         if (display) {
             const teacherName = sessionStorage.getItem('teacher_name');
