@@ -157,9 +157,13 @@ export class ChapterRenderer {
                 echeanceEl.hidden = true;
             } else {
                 echeanceEl.textContent = e.texte;
-                echeanceEl.className = 'chapter-deadline' + (e.depassee ? ' depassee' : '');
+                echeanceEl.className = 'chapter-deadline' + (e.depassee ? ' depassee' : e.aujourdhui ? ' aujourdhui' : '');
                 echeanceEl.hidden = false;
             }
+            // Bordure de la carte (index.css) : rouge, date passée sans rendu ; verte, à rendre aujourd'hui.
+            const carteEcheance = document.querySelector(`.chapter-card[data-chapter="${chapterId}"]`);
+            carteEcheance?.classList.toggle('echeance-depassee', !!(e && e.depassee));
+            carteEcheance?.classList.toggle('echeance-aujourdhui', !!(e && e.aujourdhui));
         }
 
         // 🔁 S'entraîner : chapitre corrigé refait à blanc, rien n'est écrit (chapter/chapterEntrainement.js).

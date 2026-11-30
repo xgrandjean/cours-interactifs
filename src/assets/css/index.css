@@ -522,9 +522,59 @@ body {
     text-align: center;
 }
 
-.chapter-deadline.depassee {
-    color: #b9770e;
-    font-weight: 600;
+/* Les deux échéances sur lesquelles l'apprenant peut encore agir battent : date limite
+   dépassée sans rendu (rouge), à rendre aujourd'hui (vert). Une pulsation lente du halo
+   plutôt qu'un clignotement du texte : elle se voit d'un coup d'œil sur la grille sans gêner
+   la lecture. La teinte passe par --teinte-echeance (r, g, b). */
+.chapter-deadline.depassee   { --teinte-echeance: 192, 57, 43; }
+.chapter-deadline.aujourdhui { --teinte-echeance: 30, 132, 73; }
+
+.chapter-deadline.depassee,
+.chapter-deadline.aujourdhui {
+    color: #fff;
+    background: rgb(var(--teinte-echeance));
+    font-weight: 700;
+    padding: 0.4rem 0.8rem;
+    border-radius: 12px;
+    width: fit-content;
+    margin: 0.5rem auto 0.9rem;
+    animation: pulsation-echeance 1.6s ease-in-out infinite;
+}
+
+@keyframes pulsation-echeance {
+    0%, 100% { box-shadow: 0 0 0 0 rgba(var(--teinte-echeance), 0.55); transform: scale(1); }
+    50%      { box-shadow: 0 0 0 7px rgba(var(--teinte-echeance), 0); transform: scale(1.04); }
+}
+
+/* La carte entière le dit aussi, pour qui parcourt la grille sans lire. */
+.course-grid .chapter-card.echeance-depassee   { --teinte-echeance: 192, 57, 43; }
+.course-grid .chapter-card.echeance-aujourdhui { --teinte-echeance: 30, 132, 73; }
+
+.course-grid .chapter-card.echeance-depassee,
+.course-grid .chapter-card.echeance-aujourdhui {
+    border: 2px solid rgb(var(--teinte-echeance));
+}
+
+.course-grid .chapter-card.echeance-depassee::before,
+.course-grid .chapter-card.echeance-aujourdhui::before {
+    background: rgb(var(--teinte-echeance));
+    opacity: 1;
+    height: 5px;
+}
+
+/* Rendu en retard : c'est fait, plus rien à faire — une pastille bien visible, mais fixe. */
+.chapter-status.status-late_submitted {
+    color: #a04000;
+    background: #fff3e0;
+    border: 1px solid #e67e22;
+    border-radius: 20px;
+    padding: 0.35rem 0.8rem;
+    width: fit-content;
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .chapter-deadline.depassee,
+    .chapter-deadline.aujourdhui { animation: none; }
 }
 
 .chapter-mode-badge {

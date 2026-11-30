@@ -52,7 +52,7 @@
      * @param {object} config - le chapitre, fusionné avec chapter_config (dashboard.chapters)
      * @param {string} jeton - l'identifiant de l'élève
      * @param {{ masquerSiRendu?: boolean }} [options] - l'accueil de l'élève ne dit rien une fois rendu
-     * @returns {null | { texte, classe, limite, rendu, estRendu, enRetard, depassee }}
+     * @returns {null | { texte, classe, limite, rendu, estRendu, enRetard, depassee, aujourdhui }}
      *   texte : la phrase entière — sur l'accueil de l'élève, et au survol du badge côté formateur.
      */
     function decrire(pc, config, jeton, options) {
@@ -69,7 +69,7 @@
         if (!rendue && typeof window.nonSuiviPourEleve === 'function' && window.nonSuiviPourEleve(config, jeton)) return null;
         if (rendue && opts.masquerSiRendu) return null;
         const ou = (texte) => texte || '—';
-        let texte, classe, enRetard = false, depassee = false;
+        let texte, classe, enRetard = false, depassee = false, aujourdhui = false;
         if (rendue) {
             enRetard = pc.submissionStatus === 'late_submitted'
                 || (valide(limite) && valide(rendu) && new Date(rendu) > new Date(limite));
@@ -81,15 +81,20 @@
                 classe = 'echeance rendue';
             }
         } else if (valide(limite)) {
-            depassee = Date.now() > new Date(limite).getTime();
+            const fin = new Date(limite);
+            depassee = Date.now() > fin.getTime();
+            // À rendre aujourd'hui : même jour calendaire (heure locale), pas encore passé.
+            aujourdhui = !depassee && fin.toDateString() === new Date().toDateString();
             texte = depassee
                 ? '⏰ Date limite dépassée (' + formaterJour(limite) + ') : le rendu sera en retard'
-                : '📅 À rendre avant le ' + formaterJourHeure(limite);
-            classe = depassee ? 'echeance depassee' : 'echeance';
+                : aujourdhui
+                    ? "📅 À rendre aujourd'hui avant " + fin.toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' })
+                    : '📅 À rendre avant le ' + formaterJourHeure(limite);
+            classe = depassee ? 'echeance depassee' : aujourdhui ? 'echeance aujourdhui' : 'echeance';
         } else {
             return null;
         }
-        return { texte, classe, limite, rendu, estRendu: rendue, enRetard, depassee };
+        return { texte, classe, limite, rendu, estRendu: rendue, enRetard, depassee, aujourdhui };
     }
 
     window.Echeances = { dateLimite, dateRendu, estRendu, formaterJour, formaterJourHeure, decrire };
