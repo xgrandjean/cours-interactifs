@@ -145,13 +145,15 @@ export class ChapterRepository {
 
     // ── Cohérence du contenu ─────────────────────────────────────
 
+    /**
+     * La progression de l'élève, telle quelle. Elle EFFAÇAIT toutes les progressions et les
+     * réglages du parcours dès que l'empreinte du contenu différait de celle de la progression —
+     * dormant tant que XPro ne publie pas d'empreinte, mais une republication l'aurait déclenché
+     * pour toute la classe. Retiré le 01/12/2026 (décision de l'utilisateur) : une republication ne
+     * touche jamais une copie rendue (progressManager.js, questionsDeLaCopieRendue).
+     */
     async ensureConsistency(token) {
-        const progress = await this.getStudentProgress(token);
-        if (progress?.contentHash && progress.contentHash !== this.getContentHash()) {
-            await this.clearAllProgress();
-            return Object.freeze({});
-        }
-        return progress;
+        return this.getStudentProgress(token);
     }
 
     /**

@@ -52,7 +52,8 @@
      * @param {object} config - le chapitre, fusionné avec chapter_config (dashboard.chapters)
      * @param {string} jeton - l'identifiant de l'élève
      * @param {{ masquerSiRendu?: boolean }} [options] - l'accueil de l'élève ne dit rien une fois rendu
-     * @returns {null | { texte, classe, limite, rendu, estRendu, enRetard, depassee, aujourdhui }}
+     * @returns {null | { texte, classe, limite, rendu, estRendu, enRetard, depassee, aujourdhui, proximite }}
+     *   proximite : null une fois rendu, sinon 'loin' | 'proche' | 'bientot' | 'demain' | 'aujourdhui' | 'depassee'.
      *   texte : la phrase entière — sur l'accueil de l'élève, et au survol du badge côté formateur.
      */
     function decrire(pc, config, jeton, options) {
@@ -69,7 +70,7 @@
         if (!rendue && typeof window.nonSuiviPourEleve === 'function' && window.nonSuiviPourEleve(config, jeton)) return null;
         if (rendue && opts.masquerSiRendu) return null;
         const ou = (texte) => texte || '—';
-        let texte, classe, enRetard = false, depassee = false, aujourdhui = false;
+        let texte, classe, enRetard = false, depassee = false, aujourdhui = false, proximite = null;
         if (rendue) {
             enRetard = pc.submissionStatus === 'late_submitted'
                 || (valide(limite) && valide(rendu) && new Date(rendu) > new Date(limite));
@@ -82,19 +83,30 @@
             }
         } else if (valide(limite)) {
             const fin = new Date(limite);
+            const heure = fin.toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' });
             depassee = Date.now() > fin.getTime();
-            // À rendre aujourd'hui : même jour calendaire (heure locale), pas encore passé.
-            aujourdhui = !depassee && fin.toDateString() === new Date().toDateString();
-            texte = depassee
-                ? '⏰ Date limite dépassée (' + formaterJour(limite) + ') : le rendu sera en retard'
-                : aujourdhui
-                    ? "📅 À rendre aujourd'hui avant " + fin.toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' })
-                    : '📅 À rendre avant le ' + formaterJourHeure(limite);
-            classe = depassee ? 'echeance depassee' : aujourdhui ? 'echeance aujourdhui' : 'echeance';
+            // Jours calendaires (heure locale) jusqu'à la date limite : 0 aujourd'hui, 1 demain…
+            const minuit = d => { const m = new Date(d); m.setHours(0, 0, 0, 0); return m.getTime(); };
+            const jours = Math.round((minuit(fin) - minuit(Date.now())) / 86400000);
+            aujourdhui = !depassee && jours === 0;
+            // La proximité donne la teinte de la pastille sur l'accueil de l'apprenant (index.css) :
+            // loin (au-delà de 15 jours), proche (8 à 15 jours), bientot (2 à 7 jours), demain,
+            // aujourdhui, depassee.
+            proximite = depassee ? 'depassee' : aujourdhui ? 'aujourdhui'
+                : jours === 1 ? 'demain' : jours <= 7 ? 'bientot' : jours <= 15 ? 'proche' : 'loin';
+            texte = {
+                depassee:   '⏰ Date limite dépassée (' + formaterJour(limite) + ') : le rendu sera en retard',
+                aujourdhui: "📅 À rendre aujourd'hui avant " + heure,
+                demain:     '📅 À rendre demain avant ' + heure,
+                bientot:    '📅 À rendre dans ' + jours + ' jours (' + formaterJour(limite) + ')',
+                proche:     '📅 À rendre dans ' + jours + ' jours (' + formaterJour(limite) + ')',
+                loin:       '📅 À rendre avant le ' + formaterJourHeure(limite),
+            }[proximite];
+            classe = proximite === 'loin' ? 'echeance' : 'echeance ' + proximite;
         } else {
             return null;
         }
-        return { texte, classe, limite, rendu, estRendu: rendue, enRetard, depassee, aujourdhui };
+        return { texte, classe, limite, rendu, estRendu: rendue, enRetard, depassee, aujourdhui, proximite };
     }
 
     window.Echeances = { dateLimite, dateRendu, estRendu, formaterJour, formaterJourHeure, decrire };

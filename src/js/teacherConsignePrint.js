@@ -179,6 +179,7 @@
                     .filter(a => choix === 'all' || a.id === choix);
                 if (!retenus.length) { alert('Aucun apprenant sélectionné.'); return; }
                 const caseQR = document.getElementById('consigne-print-qr');
+                this.place = window.PlaceReponse ? PlaceReponse.lire('consigne-print-place') : null;
                 await this._imprimer(chapitre, retenus, Boolean(caseQR?.checked));
             });
         },
@@ -221,6 +222,11 @@
                     </label>
                 </div>
                 ${qrPossible ? '' : this._noteContexte()}
+                ${window.PlaceReponse ? `
+                <div class="form-group" style="margin-top:1rem;">
+                    <label for="consigne-print-place"><strong>Place pour répondre</strong></label>
+                    ${PlaceReponse.selecteurHtml('consigne-print-place')}
+                </div>` : ''}
                 <p style="margin-top:1rem; font-size:0.9em; color:#555;">
                     Un jeu de pages par apprenant : en-tête nominatif, énoncés, barème et place
                     pour écrire.
@@ -404,10 +410,15 @@
                 ? `<p class="image-enonce"><img src="${this._echapper(this._absolu(q.imageQuestion))}" alt=""></p>`
                 : '';
 
-            // Hauteur de la zone de réponse selon le type : une question ouverte a besoin de
-            // place, un QCM n'en a presque pas besoin puisqu'on coche au-dessus.
-            const lignes = q.type === 'ouverte' ? 8 : (q.type === 'courte' ? 2 : 1);
-            const zone = `<div class="reponse lignes-${lignes}">${'<span class="ligne"></span>'.repeat(lignes)}</div>`;
+            // Hauteur de la zone de réponse selon le type et la « Place pour répondre » choisie
+            // (core/placeReponse.js, règle partagée avec chapterImpression.js) : une question
+            // ouverte a besoin de place, un QCM presque pas puisqu'on coche au-dessus.
+            const lignes = window.PlaceReponse
+                ? PlaceReponse.lignes(this.place, q.type)
+                : (q.type === 'ouverte' ? 8 : (q.type === 'courte' ? 2 : 1));
+            const zone = lignes
+                ? `<div class="reponse lignes-${lignes}">${'<span class="ligne"></span>'.repeat(lignes)}</div>`
+                : '';
 
             // Le nom accolé n'a de sens qu'à côté du QRCode : sans QRCode, il disparaît avec
             // lui. La page de garde porte toujours le nom, elle.

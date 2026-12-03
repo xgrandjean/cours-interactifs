@@ -313,7 +313,7 @@ const ChapterSubmission = {
                 // Date limite FIGÉE pour cet élève (voir progressManager.initChapter) — pas la
                 // config globale, qui peut avoir changé depuis son démarrage.
                 const deadline = (chapter?.frozenDateLimitEnabled && chapter?.frozenEndDate) ? chapter.frozenEndDate : null;
-                pm.submitChapter(ChapterSession.progress, ChapterSession.chapterId, deadline);
+                pm.submitChapter(ChapterSession.progress, ChapterSession.chapterId, deadline, window.currentChapterConfig);   // 📌 questions figées au rendu
 
                 if (pm.saveProgress && ChapterSession.studentId) {
                     await pm.saveProgress(ChapterSession.studentId, ChapterSession.progress);
@@ -404,7 +404,7 @@ const ChapterSubmission = {
         // Date limite FIGÉE pour cet apprenant (voir progressManager.initChapter) — pas la config
         // globale, qui peut avoir changé depuis son démarrage.
         const deadline = (chapter?.frozenDateLimitEnabled && chapter?.frozenEndDate) ? chapter.frozenEndDate : null;
-        pm.submitChapter(ChapterSession.progress, ChapterSession.chapterId, deadline);
+        pm.submitChapter(ChapterSession.progress, ChapterSession.chapterId, deadline, window.currentChapterConfig);   // 📌 questions figées au rendu
 
         if (pm.saveProgress && ChapterSession.studentId) {
             await pm.saveProgress(ChapterSession.studentId, ChapterSession.progress);
@@ -426,7 +426,7 @@ const ChapterSubmission = {
             const deadline = (chapter?.frozenDateLimitEnabled && chapter?.frozenEndDate) ? chapter.frozenEndDate : null;
             // La tentative rendue EST la tentative en cours : plus rien à archiver.
             if (chapter) delete chapter.instantaneRendu;
-            pm.submitChapter(ChapterSession.progress, ChapterSession.chapterId, deadline);
+            pm.submitChapter(ChapterSession.progress, ChapterSession.chapterId, deadline, window.currentChapterConfig);   // 📌 questions figées au rendu
 
             if (pm.saveProgress && ChapterSession.studentId) {
                 await pm.saveProgress(ChapterSession.studentId, ChapterSession.progress);

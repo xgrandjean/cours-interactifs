@@ -157,13 +157,15 @@ export class ChapterRenderer {
                 echeanceEl.hidden = true;
             } else {
                 echeanceEl.textContent = e.texte;
-                echeanceEl.className = 'chapter-deadline' + (e.depassee ? ' depassee' : e.aujourdhui ? ' aujourdhui' : '');
+                echeanceEl.className = 'chapter-deadline' + (e.proximite ? ' ' + e.proximite : '');
                 echeanceEl.hidden = false;
             }
-            // Bordure de la carte (index.css) : rouge, date passée sans rendu ; verte, à rendre aujourd'hui.
+            // Bordure de la carte (index.css) : de la teinte de la pastille, sauf au-delà de 15 jours.
             const carteEcheance = document.querySelector(`.chapter-card[data-chapter="${chapterId}"]`);
-            carteEcheance?.classList.toggle('echeance-depassee', !!(e && e.depassee));
-            carteEcheance?.classList.toggle('echeance-aujourdhui', !!(e && e.aujourdhui));
+            if (carteEcheance) {
+                ['proche', 'bientot', 'demain', 'aujourdhui', 'depassee'].forEach(p =>
+                    carteEcheance.classList.toggle('echeance-' + p, !!(e && e.proximite === p)));
+            }
         }
 
         // 🔁 S'entraîner : chapitre corrigé refait à blanc, rien n'est écrit (chapter/chapterEntrainement.js).

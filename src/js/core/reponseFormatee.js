@@ -11,7 +11,9 @@
 //     la salle des copies et l'historique n'en savent rien ;
 //   - le brut est le défaut partout : en NSI une balise est souvent la réponse elle-même ;
 //   - la coche est offerte sur toutes les questions « texte long », Examen compris ;
-//   - AUCUNE image (ni en ligne, ni data:) : traçage du lecteur, progressions trop lourdes.
+//   - AUCUNE image (ni en ligne, ni data:) : traçage du lecteur, progressions trop lourdes ;
+//   - les formules LaTeX $…$ (tableaux faits par une IA) sont rendues en texte : exposants,
+//     indices, symboles (cf. FORMULES, 1/12/2026).
 //
 // SÉCURITÉ. Le HTML vient de l'apprenant : il est rendu par marked puis NETTOYÉ par une liste
 // blanche (balises, attributs, adresses), sur un document inerte (DOMParser : rien ne s'y exécute,
@@ -67,6 +69,7 @@
     const TEXTES = {
         coche: 'Aperçu formaté',
         aideCoche: "Écris ta réponse en Markdown (comme une cellule de texte Capytale) ou en HTML, puis coche pour voir le rendu. " +
+            'Formules entre $ : $2^7$, $10_{(2)}$, $\\times$, $\\Rightarrow$. ' +
             'Décoche (ou double-clique sur le rendu) pour revenir au texte. Si tu laisses la coche, ton formateur lira ta réponse formatée.',
         repere: '✎ formaté',
         aideRepere: 'Réponse rédigée en Markdown / HTML, affichée formatée. Cliquer pour voir le texte brut.',
@@ -85,16 +88,266 @@
             .replace(/"/g, '&quot;').replace(/'/g, '&#39;');
     }
 
-    /** Markdown → HTML brut (non nettoyé). marked est window.marked (src/js/vendor/marked.umd.js). */
+    /**
+     * Markdown → HTML brut (non nettoyé). marked est window.marked (src/js/vendor/marked.umd.js).
+     * Les formules $…$ sont mises de côté AVANT marked (un « | » y couperait une cellule de
+     * tableau, un « _ » y ouvrirait un italique) et remises ensuite, converties (cf. FORMULES).
+     */
     function markdownVersHtml(source, marked) {
         const m = marked || racine?.marked;
         const parse = m && (typeof m.parse === 'function' ? m.parse : (typeof m.marked === 'function' ? m.marked : null));
         if (!parse) return null;
         try {
-            return parse(String(source ?? ''), { gfm: true, breaks: true, async: false });
+            const { texte, formules } = extraireFormules(String(source ?? ''));
+            const html = parse(texte, { gfm: true, breaks: true, async: false });
+            return html.replace(/(\d+)/g, (tout, n) => formules[n] ?? '');
         } catch (e) {
             return null;
         }
+    }
+
+    // ------------------------------------------------------------------------
+    // FORMULES (1/12/2026). Une IA qui fabrique un tableau « prêt à copier » écrit ses
+    // formules en LaTeX ($2^7$, $\times$, $\Rightarrow$) : marked ne connaît pas les maths, les
+    // « $ » restaient dans les cellules. Pas de moteur de rendu (pas de CDN, et KaTeX produit
+    // classes et styles que la liste blanche retire) : la formule devient du TEXTE — exposants
+    // et indices en <sup>/<sub>, commandes en symboles Unicode, \text{…} tel quel. Une commande
+    // inconnue reste écrite (\foo), pour ne rien perdre.
+    //
+    // Délimiteurs, règle de Pandoc : « $ » ouvrant suivi d'un non-blanc, « $ » fermant précédé
+    // d'un non-blanc et non suivi d'un chiffre, sur la même ligne ; « $$…$$ » sur une ligne ou
+    // en bloc (lignes « $$ » seules). Jamais dans le code (`…`, blocs ```), jamais « \$ ». En
+    // NSI le « $ » est souvent du shell ou du PHP ($EDITOR_CONTENT, $ ls, $a = $b) : ces cas ne
+    // forment pas de paire et restent intacts.
+    // ------------------------------------------------------------------------
+
+    const SYMBOLES = {
+        alpha: 'α', beta: 'β', gamma: 'γ', delta: 'δ', epsilon: 'ε', varepsilon: 'ε', zeta: 'ζ', eta: 'η',
+        theta: 'θ', vartheta: 'ϑ', iota: 'ι', kappa: 'κ', lambda: 'λ', mu: 'μ', nu: 'ν', xi: 'ξ', pi: 'π',
+        varpi: 'ϖ', rho: 'ρ', varrho: 'ϱ', sigma: 'σ', varsigma: 'ς', tau: 'τ', upsilon: 'υ', phi: 'φ',
+        varphi: 'φ', chi: 'χ', psi: 'ψ', omega: 'ω',
+        Gamma: 'Γ', Delta: 'Δ', Theta: 'Θ', Lambda: 'Λ', Xi: 'Ξ', Pi: 'Π', Sigma: 'Σ', Upsilon: 'Υ',
+        Phi: 'Φ', Psi: 'Ψ', Omega: 'Ω',
+        times: '×', cdot: '·', div: '÷', pm: '±', mp: '∓', ast: '∗', star: '⋆', circ: '∘', bullet: '•',
+        le: '≤', leq: '≤', leqslant: '≤', ge: '≥', geq: '≥', geqslant: '≥', neq: '≠', ne: '≠',
+        approx: '≈', simeq: '≃', sim: '∼', equiv: '≡', cong: '≅', propto: '∝', ll: '≪', gg: '≫',
+        to: '→', rightarrow: '→', leftarrow: '←', gets: '←', leftrightarrow: '↔', longrightarrow: '⟶',
+        longleftarrow: '⟵', Rightarrow: '⇒', Leftarrow: '⇐', Leftrightarrow: '⇔', Longrightarrow: '⟹',
+        Longleftrightarrow: '⟺', implies: '⇒', impliedby: '⇐', iff: '⇔', mapsto: '↦', uparrow: '↑',
+        downarrow: '↓', updownarrow: '↕',
+        in: '∈', notin: '∉', ni: '∋', subset: '⊂', subseteq: '⊆', supset: '⊃', supseteq: '⊇',
+        cup: '∪', cap: '∩', setminus: '∖', emptyset: '∅', varnothing: '∅',
+        forall: '∀', exists: '∃', nexists: '∄', neg: '¬', lnot: '¬', land: '∧', wedge: '∧', lor: '∨',
+        vee: '∨', oplus: '⊕', otimes: '⊗', top: '⊤', bot: '⊥', vdash: '⊢', models: '⊨',
+        infty: '∞', sum: '∑', prod: '∏', int: '∫', oint: '∮', partial: '∂', nabla: '∇', prime: '′',
+        ldots: '…', dots: '…', cdots: '⋯', vdots: '⋮', ddots: '⋱', degree: '°', angle: '∠',
+        perp: '⊥', parallel: '∥', mid: '∣', checkmark: '✓', triangle: '△', square: '□',
+        lfloor: '⌊', rfloor: '⌋', lceil: '⌈', rceil: '⌉', langle: '⟨', rangle: '⟩',
+        lbrace: '{', rbrace: '}', vert: '|', Vert: '‖', backslash: '\\', hbar: 'ℏ', ell: 'ℓ',
+        aleph: 'ℵ', Re: 'ℜ', Im: 'ℑ', wp: '℘',
+        quad: ' ', qquad: '  ', ',': ' ', ';': ' ', ':': ' ', '>': ' ',
+        '!': '', ' ': ' ',
+        '{': '{', '}': '}', '%': '%', '$': '$', '_': '_', '&': '&amp;', '#': '#', '|': '‖',
+    };
+
+    // Écrites en toutes lettres, droites : \log_2 n → log₂ n.
+    const FONCTIONS = ['log', 'ln', 'lg', 'exp', 'sin', 'cos', 'tan', 'cot', 'sec', 'csc', 'arcsin',
+        'arccos', 'arctan', 'sinh', 'cosh', 'tanh', 'max', 'min', 'sup', 'inf', 'lim', 'limsup',
+        'liminf', 'det', 'dim', 'ker', 'deg', 'gcd', 'pgcd', 'arg', 'mod', 'bmod', 'Pr'];
+
+    // Commandes à un argument, et la balise qui l'habille ('' : le contenu seul).
+    const HABILLAGES = {
+        text: '', textrm: '', textnormal: '', mathrm: '', operatorname: '', mbox: '', textup: '',
+        mathsf: '', textsf: '', mathcal: '', mathscr: '', mathfrak: '', displaystyle: null,
+        textbf: 'strong', mathbf: 'strong', boldsymbol: 'strong', bm: 'strong',
+        textit: 'em', mathit: 'em', emph: 'em',
+        texttt: 'code', mathtt: 'code', underline: 'u',
+        overline: '', bar: '', hat: '', widehat: '', tilde: '', widetilde: '', dot: '', ddot: '',
+        boxed: '', fbox: '', overbrace: '', underbrace: '', cancel: '', phantom: '',
+    };
+    const TEXTE_BRUT = ['text', 'textrm', 'textnormal', 'mbox', 'textup', 'textsf', 'textbf', 'textit', 'texttt', 'emph', 'fbox'];
+    const ENSEMBLES = { N: 'ℕ', Z: 'ℤ', Q: 'ℚ', R: 'ℝ', C: 'ℂ', P: 'ℙ' };
+    const TAILLES = ['left', 'right', 'middle', 'big', 'Big', 'bigg', 'Bigg', 'bigl', 'bigr', 'Bigl',
+        'Bigr', 'biggl', 'biggr', 'Biggl', 'Biggr', 'limits', 'nolimits', 'displaystyle', 'textstyle',
+        'scriptstyle', 'nonumber', 'notag'];
+
+    /** Une formule LaTeX → HTML (texte échappé, <sup>, <sub>, <strong>, <em>, <code>, <u>, <br>). */
+    function formuleVersHtml(latex) {
+        const s = String(latex ?? '');
+        let i = 0;
+
+        const sauterBlancs = () => { while (i < s.length && /\s/.test(s[i])) i++; };
+
+        // Le contenu d'un {…} tel quel (texte), accolades équilibrées.
+        function groupeBrut() {
+            sauterBlancs();
+            if (s[i] !== '{') return atome();
+            let niveau = 0, debut = ++i;
+            for (; i < s.length; i++) {
+                if (s[i] === '\\') { i++; continue; }
+                if (s[i] === '{') niveau++;
+                else if (s[i] === '}') { if (niveau === 0) break; niveau--; }
+            }
+            const brut = s.slice(debut, i);
+            i++;
+            return echapper(brut.replace(/\\([{}%$_&#])/g, '$1'));
+        }
+
+        function atome() {
+            sauterBlancs();
+            if (i >= s.length) return '';
+            if (s[i] === '{') { i++; const h = suite('}'); i++; return h; }
+            if (s[i] === '\\') return commande();
+            return echapper(s[i++]);
+        }
+
+        // Un opérande sans opérateur s'écrit sans parenthèses : \frac{n}{2} → n/2, \frac{n+1}{2} → (n+1)/2.
+        const simple = (html) => /^[\p{L}\p{N}.,′]+$/u.test(html.replace(/<[^>]+>/g, ''));
+
+        function commande() {
+            i++; // la barre oblique
+            let nom;
+            if (/[A-Za-z]/.test(s[i] || '')) {
+                const debut = i;
+                while (i < s.length && /[A-Za-z]/.test(s[i])) i++;
+                nom = s.slice(debut, i);
+            } else {
+                nom = s[i++] ?? '';
+            }
+            if (nom === '\\') return '<br>';
+            if (Object.prototype.hasOwnProperty.call(SYMBOLES, nom)) return SYMBOLES[nom];
+            if (FONCTIONS.includes(nom)) return nom === 'bmod' ? ' mod ' : nom;
+            if (TAILLES.includes(nom)) {
+                if (s[i] === '.') i++;   // \left. : délimiteur vide
+                return '';
+            }
+            if (nom === 'frac' || nom === 'dfrac' || nom === 'tfrac' || nom === 'cfrac') {
+                const haut = atome(), bas = atome();
+                return `${simple(haut) ? haut : `(${haut})`}/${simple(bas) ? bas : `(${bas})`}`;
+            }
+            if (nom === 'binom') { const n = atome(), k = atome(); return `C(${n}, ${k})`; }
+            if (nom === 'sqrt') {
+                let indice = '';
+                sauterBlancs();
+                if (s[i] === '[') { const fin = s.indexOf(']', i); indice = `<sup>${formuleVersHtml(s.slice(i + 1, fin))}</sup>`; i = fin + 1; }
+                const x = atome();
+                return `${indice}√${simple(x) ? x : `(${x})`}`;
+            }
+            if (nom === 'mathbb') { const x = groupeBrut(); return x.replace(/[NZQRCP]/g, c => ENSEMBLES[c]); }
+            if (nom === 'vec' || nom === 'overrightarrow') return `${atome()}⃗`;
+            if (nom === 'overline' || nom === 'bar') {
+                // Le NON de la logique (\overline{A + B}) : une barre combinante sur chaque caractère.
+                const x = atome();
+                return /</.test(x) ? `¬(${x})` : x.replace(/\s+/g, '').replace(/&[a-z]+;|./gu, c => c + '̅');
+            }
+            if (nom === 'begin' || nom === 'end') { groupeBrut(); return ''; }
+            if (nom === 'color' || nom === 'textcolor') { groupeBrut(); return nom === 'color' ? '' : atome(); }
+            if (Object.prototype.hasOwnProperty.call(HABILLAGES, nom)) {
+                const balise = HABILLAGES[nom];
+                if (balise === null) return '';
+                const x = TEXTE_BRUT.includes(nom) ? groupeBrut() : atome();
+                return balise ? `<${balise}>${x}</${balise}>` : x;
+            }
+            return echapper('\\' + nom);   // inconnue : écrite telle quelle
+        }
+
+        function suite(fin) {
+            let html = '';
+            while (i < s.length && s[i] !== fin) {
+                const c = s[i];
+                if (c === '^' || c === '_') {
+                    i++;
+                    const x = atome();
+                    html += c === '^' ? `<sup>${x}</sup>` : `<sub>${x}</sub>`;
+                } else if (c === '{') {
+                    i++; html += suite('}'); i++;
+                } else if (c === '}') {
+                    i++;   // accolade orpheline
+                } else if (c === '\\') {
+                    html += commande();
+                } else if (c === '&') {
+                    i++; html += ' ';
+                } else if (c === '~') {
+                    i++; html += ' ';
+                } else if (/\s/.test(c)) {
+                    sauterBlancs(); html += ' ';
+                } else {
+                    i++; html += echapper(c);
+                }
+            }
+            return html;
+        }
+
+        return suite(null).replace(/ {2,}/g, ' ').trim();
+    }
+
+    /**
+     * Met de côté les formules d'une source Markdown, hors code : chacune devient un repère
+     * n (caractères privés, que marked laisse passer), et son rendu va dans formules[n].
+     */
+    function extraireFormules(source) {
+        const formules = [];
+        const garder = (latex) => { formules.push(formuleVersHtml(latex)); return `${formules.length - 1}`; };
+        const lignes = source.split('\n');
+        const sortie = [];
+        let cloture = null;          // bloc de code ouvert : sa clôture (``` ou ~~~)
+        let bloc = null;             // bloc $$ … $$ ouvert : ses lignes
+
+        for (const ligne of lignes) {
+            if (cloture) {
+                sortie.push(ligne);
+                if (ligne.trim().startsWith(cloture)) cloture = null;
+                continue;
+            }
+            if (bloc) {
+                if (ligne.trim() === '$$') { sortie.push(garder(bloc.join('\n'))); bloc = null; }
+                else bloc.push(ligne);
+                continue;
+            }
+            const barriere = ligne.match(/^\s{0,3}(`{3,}|~{3,})/);
+            if (barriere) { cloture = barriere[1]; sortie.push(ligne); continue; }
+            if (ligne.trim() === '$$') { bloc = []; continue; }
+            sortie.push(formulesDeLaLigne(ligne, garder));
+        }
+        if (bloc) sortie.push('$$', ...bloc);   // bloc jamais fermé : rendu tel quel
+        return { texte: sortie.join('\n'), formules };
+    }
+
+    function formulesDeLaLigne(ligne, garder) {
+        let out = '';
+        let i = 0;
+        while (i < ligne.length) {
+            const c = ligne[i];
+            if (c === '\\') { out += ligne.slice(i, i + 2); i += 2; continue; }
+            if (c === '`') {
+                // Code en ligne : jusqu'à une suite de ` de même longueur, recopié tel quel.
+                let n = 0; while (ligne[i + n] === '`') n++;
+                const marque = '`'.repeat(n);
+                let j = ligne.indexOf(marque, i + n);
+                while (j !== -1 && ligne[j + n] === '`') j = ligne.indexOf(marque, j + n + 1);
+                const fin = j === -1 ? i + n : j + n;
+                out += ligne.slice(i, fin); i = fin; continue;
+            }
+            if (c === '$' && ligne[i + 1] === '$') {
+                const j = ligne.indexOf('$$', i + 2);
+                if (j > i + 2) { out += garder(ligne.slice(i + 2, j)); i = j + 2; continue; }
+                out += '$$'; i += 2; continue;
+            }
+            if (c === '$' && ligne[i + 1] && !/\s/.test(ligne[i + 1])) {
+                // La formule s'arrête au PREMIER « $ » : s'il ne peut pas la fermer, ce n'en est
+                // pas une (« $EDITOR_CONTENT, $ ls, 10$ » reste du texte).
+                let j = i + 1;
+                while (j < ligne.length && ligne[j] !== '$') j += ligne[j] === '\\' ? 2 : 1;
+                // Avec une espace, il faut aussi un signe de maths : « $b; prix 10$ » n'en est pas une.
+                const contenu = ligne.slice(i + 1, j);
+                const vraisemblable = !/\s/.test(contenu) || /[\\^_{}=+\-*/<>()|]/.test(contenu);
+                if (j < ligne.length && vraisemblable && !/\s/.test(ligne[j - 1]) && !/[\p{L}\p{N}]/u.test(ligne[j + 1] || '')) {
+                    out += garder(ligne.slice(i + 1, j)); i = j + 1; continue;
+                }
+            }
+            out += c; i++;
+        }
+        return out;
     }
 
     function nettoyerElement(el, doc) {
@@ -294,6 +547,6 @@
 
     return {
         FORMATE, BALISES_PERMISES, ATTRIBUTS_PERMIS, BALISES_RETIREES, ADRESSE_PERMISE, CLASSE_CODE, TEXTES,
-        estFormatee, echapper, markdownVersHtml, nettoyer, rendre, afficherReponse, equiperPage,
+        estFormatee, echapper, markdownVersHtml, formuleVersHtml, nettoyer, rendre, afficherReponse, equiperPage,
     };
 }));

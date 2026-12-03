@@ -40,6 +40,7 @@
     <script src="../../src/js/chapter/chapterSubmission.js"></script>
     <script src="../../src/js/chapter/chapterBilan.js"></script>
     <script src="../../src/js/chapter/chapterEntrainement.js"></script>
+    <script src="../../src/js/core/placeReponse.js"></script>
     <script src="../../src/js/chapter/chapterImpression.js"></script>
     <script src="../../src/js/chapter/chapterCoursReduits.js"></script>
     <script src="../../src/js/chapitre.js"></script>
@@ -53,6 +54,7 @@
         <header class="chapter-header">
             <div class="chapter-header-spacer"></div>
             <div class="chapter-header-content">
+                <div class="chapter-parcours" id="chapter-parcours" hidden></div>
                 <h1 id="chapter-title">Chargement...</h1>
             </div>
             <div class="chapter-progress-circle" id="chapterProgressCircle">
@@ -109,6 +111,15 @@
         } else {
             document.getElementById('chapter-title').textContent = chapitre.title;
             document.title = chapitre.title;
+
+            // Le parcours, rappelé au-dessus du titre (tronqué en CSS, en entier au survol).
+            const parcours = await window.getParcours(parcoursSlug);
+            const parcoursEl = document.getElementById('chapter-parcours');
+            if (parcours && parcours.label) {
+                parcoursEl.textContent = parcours.label;
+                parcoursEl.title = parcours.label;
+                parcoursEl.hidden = false;
+            }
 
             const main = document.querySelector('.chapter-content');
             // Ne jamais afficher une question incohérente (ex: QCM sans options) — cf. isQuestionValid().

@@ -444,7 +444,12 @@ function afficherProgressionIllisible() {
  * ChapterOrdre.appliquer, contenu encore masqué. Sans tirage : rien.
  */
 function retirerQuestionsNonTirees(chapitre) {
-    const tirees = chapitre && Array.isArray(chapitre.questionsTirees) ? new Set(chapitre.questionsTirees.map(String)) : null;
+    // 📌 Une copie rendue garde les questions de son rendu (progressManager.js,
+    // questionsDeLaCopieRendue, 01/12/2026) : une question publiée depuis n'y paraît pas.
+    const copieRendue = typeof questionsDeLaCopieRendue === 'function'
+        ? questionsDeLaCopieRendue(window.currentChapterConfig, chapitre) : null;
+    const tirees = copieRendue ? new Set(copieRendue.map(q => String(q.id)))
+        : (chapitre && Array.isArray(chapitre.questionsTirees) ? new Set(chapitre.questionsTirees.map(String)) : null);
     if (!tirees) return 0;
     let retirees = 0;
     document.querySelectorAll('.question-section[data-question-id]').forEach(section => {

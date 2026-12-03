@@ -515,29 +515,57 @@ body {
 
 /* Date limite propre à l'élève, sous l'état du chapitre (chapterRenderer.js). Dépassée, elle
    ne bloque rien : elle prévient que le rendu sera en retard. */
+/* Toujours une pastille, dont la teinte suit la proximité (Echeances.decrire → proximite) :
+   neutre au-delà de 15 jours, vert pâle de 8 à 15 jours, vert moyen de 2 à 7 jours, vert
+   moyen qui pulse la veille, vert plein qui pulse le jour même. Le texte dit le compte à
+   rebours : la couleur le renforce, elle ne le remplace pas (daltonisme, écrans de salle). */
 .chapter-deadline {
-    margin-top: 0.5rem;
     font-size: 0.85rem;
-    color: #555;
+    font-weight: 600;
     text-align: center;
+    color: #555;
+    background: #eef0f2;
+    border: 1px solid #d6d9dc;
+    padding: 0.35rem 0.8rem;
+    border-radius: 12px;
+    width: fit-content;
+    margin: 0.5rem auto 0.9rem;
 }
 
-/* Les deux échéances sur lesquelles l'apprenant peut encore agir battent : date limite
-   dépassée sans rendu (rouge), à rendre aujourd'hui (vert). Une pulsation lente du halo
-   plutôt qu'un clignotement du texte : elle se voit d'un coup d'œil sur la grille sans gêner
-   la lecture. La teinte passe par --teinte-echeance (r, g, b). */
+.chapter-deadline.proche {
+    color: #1e6b3c;
+    background: #eaf6ee;
+    border-color: #b9dfc6;
+}
+
+.chapter-deadline.bientot,
+.chapter-deadline.demain {
+    color: #145a32;
+    background: #c8ebd3;
+    border-color: #7fc79a;
+    font-weight: 700;
+}
+
+/* Les trois échéances urgentes battent : date limite dépassée sans rendu (rouge), à rendre
+   aujourd'hui (vert plein), demain (vert moyen). Une pulsation lente du halo plutôt qu'un
+   clignotement du texte : elle se voit d'un coup d'œil sans gêner la lecture. Les autres
+   restent fixes — si tout bouge, plus rien n'attire l'œil. La teinte du halo passe par
+   --teinte-echeance (r, g, b). */
 .chapter-deadline.depassee   { --teinte-echeance: 192, 57, 43; }
 .chapter-deadline.aujourdhui { --teinte-echeance: 30, 132, 73; }
+.chapter-deadline.demain     { --teinte-echeance: 46, 160, 90; }
+
+.chapter-deadline.demain {
+    animation: pulsation-echeance 1.6s ease-in-out infinite;
+}
 
 .chapter-deadline.depassee,
 .chapter-deadline.aujourdhui {
     color: #fff;
     background: rgb(var(--teinte-echeance));
+    border-color: rgb(var(--teinte-echeance));
     font-weight: 700;
     padding: 0.4rem 0.8rem;
-    border-radius: 12px;
-    width: fit-content;
-    margin: 0.5rem auto 0.9rem;
     animation: pulsation-echeance 1.6s ease-in-out infinite;
 }
 
@@ -546,17 +574,27 @@ body {
     50%      { box-shadow: 0 0 0 7px rgba(var(--teinte-echeance), 0); transform: scale(1.04); }
 }
 
-/* La carte entière le dit aussi, pour qui parcourt la grille sans lire. */
+/* La carte entière le dit aussi, pour qui parcourt la grille sans lire : contour et bandeau
+   du haut de la teinte de la pastille (chapterRenderer.js pose echeance-<proximite>). */
 .course-grid .chapter-card.echeance-depassee   { --teinte-echeance: 192, 57, 43; }
 .course-grid .chapter-card.echeance-aujourdhui { --teinte-echeance: 30, 132, 73; }
+.course-grid .chapter-card.echeance-demain,
+.course-grid .chapter-card.echeance-bientot    { --teinte-echeance: 127, 199, 154; }
+.course-grid .chapter-card.echeance-proche     { --teinte-echeance: 185, 223, 198; }
 
 .course-grid .chapter-card.echeance-depassee,
-.course-grid .chapter-card.echeance-aujourdhui {
+.course-grid .chapter-card.echeance-aujourdhui,
+.course-grid .chapter-card.echeance-demain,
+.course-grid .chapter-card.echeance-bientot,
+.course-grid .chapter-card.echeance-proche {
     border: 2px solid rgb(var(--teinte-echeance));
 }
 
 .course-grid .chapter-card.echeance-depassee::before,
-.course-grid .chapter-card.echeance-aujourdhui::before {
+.course-grid .chapter-card.echeance-aujourdhui::before,
+.course-grid .chapter-card.echeance-demain::before,
+.course-grid .chapter-card.echeance-bientot::before,
+.course-grid .chapter-card.echeance-proche::before {
     background: rgb(var(--teinte-echeance));
     opacity: 1;
     height: 5px;
@@ -574,7 +612,8 @@ body {
 
 @media (prefers-reduced-motion: reduce) {
     .chapter-deadline.depassee,
-    .chapter-deadline.aujourdhui { animation: none; }
+    .chapter-deadline.aujourdhui,
+    .chapter-deadline.demain { animation: none; }
 }
 
 .chapter-mode-badge {

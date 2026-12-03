@@ -176,6 +176,28 @@ function memeRendu(a, b) {
     return (a?.submittedAt || null) === (b?.submittedAt || null);
 }
 
+/**
+ * 📅 La date limite figée d'un chapitre est au formateur (01/12/2026). La page ne la pose qu'en
+ * figeant le chapitre (premier démarrage) et ne l'efface qu'en le défigeant (« Recommencer ») :
+ * frozenAt change alors. Entre-temps, seul le formateur la change dans le stockage (« Échéances du
+ * parcours » de XPro, date individuelle de la fiche élève), sans toucher à frozenAt. Une page restée
+ * ouverte la réécrivait avec la date lue à son ouverture — XPro disait « variable » pour une date
+ * posée à tous (1NSI, P002 II.1). Même figeage des deux côtés : la date du stockage fait foi, et le
+ * retard d'une copie rendue se rejuge sur elle, comme fixerSuiviEleves dans XPro.
+ * @returns {boolean} vrai si la page a repris la date du stockage
+ */
+function reprendreDateLimiteFormateur(chapitreLocal, chapitreEnregistre) {
+    if (!chapitreLocal || !chapitreEnregistre) return false;
+    if (chapitreLocal.frozenAt == null || chapitreLocal.frozenAt !== chapitreEnregistre.frozenAt) return false;
+    const active = chapitreEnregistre.frozenDateLimitEnabled === true;
+    const date = chapitreEnregistre.frozenEndDate || null;
+    if ((chapitreLocal.frozenDateLimitEnabled === true) === active && (chapitreLocal.frozenEndDate || null) === date) return false;
+    chapitreLocal.frozenDateLimitEnabled = active;
+    chapitreLocal.frozenEndDate = date;
+    if (memeRendu(chapitreEnregistre, chapitreLocal)) rejugerRetard(chapitreLocal, active ? date : null);
+    return true;
+}
+
 /** L'apprenant n'a pas touché à cette question depuis que la page l'a lue. */
 function memeReponse(locale, distante) {
     return Boolean(locale?.answered) === Boolean(distante?.answered)
@@ -238,6 +260,8 @@ async function conserverCorrectionsFormateur(studentId, progress) {
     let reprise = false;
     Object.entries(enregistree.chapters).forEach(([chapterId, chapitreEnregistre]) => {
         const chapitreLocal = progress.chapters?.[chapterId];
+        // 📅 La date limite figée, que le formateur a pu changer entre-temps (01/12/2026).
+        if (reprendreDateLimiteFormateur(chapitreLocal, chapitreEnregistre)) reprise = true;
         if (!chapitreLocal?.questions || !chapitreEnregistre) return;
         if (!memeTentative(chapitreEnregistre, chapitreLocal)) return;
 
@@ -553,13 +577,96 @@ function tirerQuestions(chapterConfig) {
 /**
  * LES QUESTIONS DE CET APPRENANT : celles du chapitre publié, réduites à son tirage s'il en a
  * un. Seule source pour toutes les vues ; sans tirage, la liste complète, comme avant.
+ *
+ * 📌 UNE COPIE RENDUE NE SUIT PLUS LES REPUBLICATIONS (décision de l'utilisateur, 01/12/2026) :
+ * ses questions sont celles qu'elle avait au rendu (questionsDeLaCopieRendue). Une question
+ * ajoutée depuis n'y entre pas, une question retirée y reste avec ses points, des points changés
+ * ne la touchent pas. COPIE dans XPro : questionsDeLEleve (formulaireProgressionApprenant.js).
  */
 function questionsDuChapitre(chapterConfig, chapitre) {
+    const publiees = questionsPubliees(chapterConfig, chapitre);
+    return questionsDeLaCopieRendue(chapterConfig, chapitre, publiees) || publiees;
+}
+
+/** Les questions publiées pour cet apprenant (son tirage), sans tenir compte d'un rendu. */
+function questionsPubliees(chapterConfig, chapitre) {
     const toutes = (chapterConfig && Array.isArray(chapterConfig.questions)) ? chapterConfig.questions : [];
     const tirees = chapitre && Array.isArray(chapitre.questionsTirees) ? chapitre.questionsTirees : null;
     if (!tirees) return toutes;
     const garde = new Set(tirees.map(String));
     return toutes.filter(q => garde.has(String(q.id)));
+}
+
+const STATUTS_RENDUS = ['submitted', 'late_submitted', 'validated'];
+const TEXTE_QUESTION_RETIREE = 'Question retirée du parcours depuis le rendu';
+
+/** La date du rendu d'une copie rendue (ou validée), sinon null : la copie suit le contenu publié. */
+function dateDuRendu(chapitre) {
+    if (!chapitre || !STATUTS_RENDUS.includes(chapitre.submissionStatus)) return null;
+    return chapitre.submittedAt || chapitre.validatedAt || null;
+}
+
+/**
+ * Les questions d'une copie rendue, ou null si elle ne l'est pas.
+ *   - Liste figée au rendu (`questionsAuRendu`, figerQuestionsAuRendu) : ses questions, avec les
+ *     points et le type de correction du rendu. Une question retirée du parcours devient une
+ *     question « retirée » (retireeDuParcours) qui garde ses points ; un énoncé changé depuis le
+ *     rendu est signalé (modifieeDepuisRendu, empreinte questionHash).
+ *   - Copie rendue sans liste (rendue avant le 01/12/2026, ou rendue par un geste du formateur) :
+ *     les questions dont l'entrée existait au rendu (createdAt ≤ date du rendu) ; une question
+ *     retirée depuis en sort (ses points ne sont pas connus), une question ajoutée n'y entre pas.
+ * Pure : rien n'est écrit dans la copie.
+ */
+function questionsDeLaCopieRendue(chapterConfig, chapitre, publiees = questionsPubliees(chapterConfig, chapitre)) {
+    const rendu = dateDuRendu(chapitre);
+    if (!rendu) return null;
+    const toutes = (chapterConfig && Array.isArray(chapterConfig.questions)) ? chapterConfig.questions : [];
+    const parId = new Map(toutes.map(q => [String(q.id), q]));
+
+    if (Array.isArray(chapitre.questionsAuRendu)) {
+        return chapitre.questionsAuRendu.map(f => {
+            const q = parId.get(String(f.id));
+            if (!q) {
+                return { id: f.id, type: f.type || '', correctionType: f.correctionType || 'auto',
+                         points: Number(f.points) || 0, title: TEXTE_QUESTION_RETIREE,
+                         questionText: TEXTE_QUESTION_RETIREE, retireeDuParcours: true };
+            }
+            const copie = { ...q, points: Number(f.points) || 0 };
+            if (f.correctionType) copie.correctionType = f.correctionType;
+            if (f.questionHash && q.questionHash && f.questionHash !== q.questionHash) copie.modifieeDepuisRendu = true;
+            return copie;
+        });
+    }
+
+    const instant = Date.parse(rendu);
+    const entrees = chapitre.questions || {};
+    const presentes = new Set(Object.keys(entrees).filter(id => !String(id).startsWith('course_')
+        && !(Date.parse(entrees[id] && entrees[id].createdAt) > instant)));
+    if (!presentes.size) return null;
+    return publiees.filter(q => presentes.has(String(q.id)));
+}
+
+/**
+ * 📌 Fige au rendu la liste des questions de la copie (identifiant, points, type de correction,
+ * type, empreinte de l'énoncé) — quelques octets par question. Ne refige pas une liste déjà
+ * posée ; libererQuestionsAuRendu l'efface à une reprise.
+ */
+function figerQuestionsAuRendu(chapitre, chapterConfig) {
+    if (!chapitre || !chapterConfig || Array.isArray(chapitre.questionsAuRendu)) return;
+    const publiees = questionsPubliees(chapterConfig, chapitre);
+    if (!publiees.length) return;
+    chapitre.questionsAuRendu = publiees.map(q => ({
+        id: String(q.id),
+        points: Number(q.points) || 0,
+        correctionType: q.correctionType || 'auto',
+        type: q.type || '',
+        questionHash: q.questionHash || null,
+    }));
+}
+
+/** Une copie renvoyée en reprise (ou remise à « non rendue ») suit de nouveau le contenu publié. */
+function libererQuestionsAuRendu(chapitre) {
+    if (chapitre && 'questionsAuRendu' in chapitre) delete chapitre.questionsAuRendu;
 }
 
 /** Total des points d'une liste de questions. */
@@ -1298,6 +1405,7 @@ function setSubmissionStatus(chapter, statut) {
         case 'returned_for_revision':
             chapter.revisionRequestedAt = now;
             chapter.validatedAt = null;
+            libererQuestionsAuRendu(chapter);   // 📌 la reprise suit le contenu publié
             break;
 
         case 'submitted':
@@ -1311,6 +1419,7 @@ function setSubmissionStatus(chapter, statut) {
             chapter.submittedAt = null;
             chapter.validatedAt = null;
             chapter.revisionRequestedAt = null;
+            libererQuestionsAuRendu(chapter);
             break;
 
         default:
@@ -1504,7 +1613,10 @@ function ensureChapterInitialized(progress, chaptersConfig) {
 
     // S'assurer que toutes les questions DE CET APPRENANT sont initialisées : avec un tirage,
     // seulement les tirées (sinon elles reviendraient à chaque ouverture).
+    // Une copie rendue n'a que ses questions du rendu (questionsDuChapitre) : une question publiée
+    // depuis n'y entre plus (01/12/2026), et une question retirée n'y renaît pas.
     questionsDuChapitre(chapterConfig, entree).forEach(q => {
+        if (q.retireeDuParcours) return;
         if (!entree.questions[q.id]) {
             entree.questions[q.id] = initQuestion(q);
         }
@@ -1638,19 +1750,23 @@ function restoreQuestionState(questionId, questionData, { sansVerdict = false } 
  * @param {Object} progress - La progression de l'apprenant
  * @param {string|number} chapterId - L'ID du chapitre
  * @param {string} submissionDeadline - Date limite de rendu (ISO)
+ * @param {Object} [chapterConfig] - le chapitre publié : ses questions sont figées dans la copie
+ *   (figerQuestionsAuRendu, 01/12/2026)
  */
-function submitChapter(progress, chapterId, submissionDeadline) {
+function submitChapter(progress, chapterId, submissionDeadline, chapterConfig) {
     const chapter = progress.chapters[chapterId];
     if (!chapter) return;
-    
+
     const now = new Date().toISOString();
     const isLate = submissionDeadline && new Date(now) > new Date(submissionDeadline);
-    
+
     // Le rendu efface la demande de reprise et une éventuelle validation antérieure :
     // sans cela la dérivation remettrait aussitôt le chapitre dans son ancien état.
     // setSubmissionStatus s'en charge.
     chapter.submittedAt = now;
     setSubmissionStatus(chapter, isLate ? "late_submitted" : "submitted");
+    // 📌 Les questions de la copie au rendu : une republication ne la touche plus.
+    figerQuestionsAuRendu(chapter, chapterConfig);
     
     // Mettre à jour manualCorrectionStatus pour questions nécessitant correction.
     // UNE QUESTION DÉJÀ CORRIGÉE PAR LE FORMATEUR LE RESTE (2026-11-06) : en atelier, l'apprenant
@@ -1934,7 +2050,8 @@ function computeChapterUIStats(chapter, chapterConfig, maxNote = 20) {
     // Stats pour le bilan détaillé
     // =========================
     const allQuestions = questionsApprenant;
-    const totalPossiblePoints = (Array.isArray(chapter.questionsTirees) ? 0 : chapterConfig.maxPoints) ||
+    // Tirage ou copie rendue (questions figées au rendu, 01/12/2026) : les points de SES questions.
+    const totalPossiblePoints = ((Array.isArray(chapter.questionsTirees) || dateDuRendu(chapter)) ? 0 : chapterConfig.maxPoints) ||
         totalPoints(allQuestions);
 
     let autoMaxPossible = 0;
@@ -2042,6 +2159,11 @@ window.ProgressManager = {
     initChapter,
     tirerQuestions,
     questionsDuChapitre,
+    questionsPubliees,
+    questionsDeLaCopieRendue,
+    figerQuestionsAuRendu,
+    libererQuestionsAuRendu,
+    dateDuRendu,
     dateLimiteDuChapitre,
     initQuestion,
     getOrCreateStudentProgress,

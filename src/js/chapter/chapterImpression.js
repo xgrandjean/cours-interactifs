@@ -23,8 +23,15 @@
 //   - liste déroulante (question « sélection ») → la liste de ses propositions en cases,
 //     le choix de l'apprenant coché : sur papier, une liste fermée ne dit rien ;
 //   - réponse courte, texte long → le texte saisi, en entier ; à blanc, des lignes ;
-//   - texte long en « Aperçu formaté » (core/reponseFormatee.js) → l'aperçu, déjà rendu et
-//     nettoyé par la page, sans hauteur maximale.
+//   - texte long en « Aperçu formaté » (core/reponseFormatee.js) → le RENDU (titres,
+//     tableaux, listes, code), refait depuis la saisie par ReponseFormatee.rendre ; jamais le
+//     Markdown source, qui sortait avant le rendu et en doublon (mémoire de terminale, 30/11/2026).
+//
+// TYPOGRAPHIE PAPIER. Le HTML des cours et des énoncés est du Markdown rendu par XPro, sans
+// style : la remise à zéro du site (* { margin:0; padding:0 }) laisse les listes sans retrait,
+// le code sans fond, les titres collés au texte. Le document imprimé leur donne une mise en
+// page de document (TYPO_DOCUMENT), la même pour les cours, les énoncés et les réponses
+// formatées, en corps resserré pour l'A4.
 //
 // CE QUI N'EST PAS IMPRIMÉ : boutons (Vérifier, J'ai lu, Rendre…), indications (une
 // indication peut coûter : l'imprimer reviendrait à l'ouvrir sans le dire), badges de
@@ -153,6 +160,12 @@ const ChapterImpression = (() => {
                                 ? 'Décochée : les questions s\'impriment à blanc, avec la place pour répondre sur papier.'
                                 : 'Ce chapitre n\'a pas de question.'}</small></span>
                     </label>
+                    ${window.PlaceReponse && aDesQuestions ? `
+                    <label class="imp-place">
+                        <span><strong>Place pour répondre</strong><br>
+                            <small>Questions à blanc ou restées sans réponse.</small></span>
+                        ${PlaceReponse.selecteurHtml('imp-place')}
+                    </label>` : ''}
                     <p class="imp-note">Dans la fenêtre d'impression, « Enregistrer au format PDF » garde le chapitre dans un fichier.</p>
                     <div class="imp-boutons">
                         <button type="button" class="btn btn-secondary" id="imp-annuler">Annuler</button>
@@ -168,8 +181,9 @@ const ChapterImpression = (() => {
         boite.querySelector('#imp-go').addEventListener('click', () => {
             const avecCours = boite.querySelector('#imp-cours').checked;
             const avecReponses = boite.querySelector('#imp-reponses').checked;
+            const place = window.PlaceReponse && boite.querySelector('#imp-place') ? PlaceReponse.lire('imp-place') : null;
             fermer();
-            imprimer({ avecCours, avecReponses });
+            imprimer({ avecCours, avecReponses, place });
         });
         document.addEventListener('keydown', echap, true);
         boite.querySelector('#imp-go').focus();
@@ -193,6 +207,9 @@ const ChapterImpression = (() => {
             #${ID_BOITE} .imp-choix { display:flex; gap:.6rem; align-items:flex-start; margin:0 0 .9rem; cursor:pointer; text-align:left; }
             #${ID_BOITE} .imp-choix input { margin-top:.3rem; width:1.05rem; height:1.05rem; flex:0 0 auto; }
             #${ID_BOITE} .imp-choix small { color:#666; }
+            #${ID_BOITE} .imp-place { display:block; margin:0 0 .9rem; text-align:left; }
+            #${ID_BOITE} .imp-place select { margin-top:.35rem; }
+            #${ID_BOITE} .imp-place small { color:#666; }
             #${ID_BOITE} .imp-note { font-size:.85rem; color:#666; margin:.2rem 0 1rem; text-align:left; }
             #${ID_BOITE} .imp-boutons { display:flex; gap:.75rem; justify-content:flex-end; }
             #${ID_BOITE} .imp-boutons .btn { width:auto; padding:.5rem 1.1rem; }
@@ -208,7 +225,7 @@ const ChapterImpression = (() => {
      * Recopie la page du chapitre, champs remplacés par leur version papier.
      * @returns {HTMLElement|null} la copie, ou null s'il ne reste rien à imprimer
      */
-    function construireContenu({ avecCours, avecReponses }) {
+    function construireContenu({ avecCours, avecReponses, place }) {
         const source = document.querySelector('.chapter-content');
         if (!source) return null;
         const copie = source.cloneNode(true);
@@ -219,25 +236,18 @@ const ChapterImpression = (() => {
         //    structure, et le n-ième champ de l'une est le n-ième de l'autre.
         const vivants = source.querySelectorAll('input, textarea, select');
         const copies = copie.querySelectorAll('input, textarea, select');
-        copies.forEach((champ, i) => remplacerChamp(champ, vivants[i], avecReponses));
+        copies.forEach((champ, i) => remplacerChamp(champ, vivants[i], avecReponses, place));
 
         // 2. Ce qui n'a rien à faire sur le papier.
         retirer(copie, [
             'script', 'button', 'iframe',
             '.question-actions', '.global-validation', '.pagination-barre', '.stats-container',
             '.hint-container', '[data-hint-btn]', '.correction-badge',
-            '.reponse-formatee-barre', '.qr-badge', '.qr-modale', '.qr-nom',
+            // L'aperçu d'écran part : la réponse formatée est refaite depuis la saisie (remplacerChamp).
+            '.reponse-formatee-barre', '.reponse-formatee-apercu', '.qr-badge', '.qr-modale', '.qr-nom',
             '.atelier-saisie', '.modal-overlay', '#submission-confirmation-msg',
             '.bandeau-nouvelle-tentative', '.saisie-nombre-aide', '.anti-ia-fenetre', '.cours-repli'
         ].join(','));
-
-        // Aperçu formaté : gardé seulement là où il est la réponse affichée.
-        copie.querySelectorAll('.reponse-formatee-apercu').forEach(apercu => {
-            const section = apercu.closest('.question-section');
-            if (!avecReponses || !section?.classList.contains('reponse-formatee-active') || apercu.hidden) {
-                apercu.remove();
-            }
-        });
 
         if (!avecCours) retirer(copie, '.course-content');
         // Un cours réduit à l'écran s'imprime en entier (chapterCoursReduits.js).
@@ -269,7 +279,7 @@ const ChapterImpression = (() => {
      * @param {HTMLElement} champ   le champ dans la copie
      * @param {HTMLElement} vivant  le même champ dans la page (porte la saisie)
      */
-    function remplacerChamp(champ, vivant, avecReponses) {
+    function remplacerChamp(champ, vivant, avecReponses, place) {
         const tag = champ.tagName.toLowerCase();
         const type = (champ.getAttribute('type') || 'text').toLowerCase();
 
@@ -287,21 +297,53 @@ const ChapterImpression = (() => {
         if (tag === 'textarea' || (tag === 'input' && !['hidden', 'button', 'submit', 'reset', 'file', 'image'].includes(type))) {
             const valeur = avecReponses ? String(vivant?.value ?? '') : '';
             const long = tag === 'textarea';
+            if (long && valeur.trim() && estAfficheeFormatee(vivant)) {
+                champ.replaceWith(reponseFormatee(valeur));
+                return;
+            }
             if (valeur.trim()) {
                 const div = document.createElement('div');
                 div.className = 'imp-reponse' + (long ? ' imp-texte-long' : '');
                 div.textContent = valeur;
                 champ.replaceWith(div);
             } else {
-                // À la main, on écrit plus gros qu'au clavier : deux lignes pour une réponse
-                // courte, cinq au moins pour un texte long.
-                const rangs = long ? Math.max(5, Number(champ.getAttribute('rows')) || 0) : 2;
+                // À la main, on écrit plus gros qu'au clavier : la place vient du choix fait à
+                // l'impression (core/placeReponse.js, la même règle que la feuille de consignes).
+                const type = long ? 'ouverte' : 'courte';
+                const rangs = window.PlaceReponse
+                    ? Math.max(1, PlaceReponse.lignes(place || PlaceReponse.DEFAUT, type))
+                    : (long ? 8 : 2);
                 champ.replaceWith(lignesVides(rangs));
             }
             return;
         }
 
         champ.remove();
+    }
+
+    /**
+     * La réponse est-elle affichée en « Aperçu formaté » (core/reponseFormatee.js) ? La coche
+     * marque la section ; le champ, masqué, garde la source brute.
+     */
+    function estAfficheeFormatee(vivant) {
+        return !!vivant?.closest?.('.question-section')?.classList.contains('reponse-formatee-active');
+    }
+
+    /**
+     * Une réponse formatée, sur papier : le RENDU (titres, tableaux, listes, code), refait à
+     * partir de la saisie par le même chemin que l'aperçu — Markdown, puis liste blanche — et
+     * jamais le Markdown source, illisible imprimé (« ## 6.1 », « | :---: | »).
+     */
+    function reponseFormatee(source) {
+        const div = document.createElement('div');
+        div.className = 'imp-reponse imp-formatee';
+        try {
+            div.innerHTML = window.ReponseFormatee.rendre(source);
+        } catch (e) {
+            div.classList.add('imp-texte-long');
+            div.textContent = source;
+        }
+        return div;
     }
 
     function caseDessinee(ronde, cochee) {
@@ -385,9 +427,49 @@ const ChapterImpression = (() => {
             .join('\n');
     }
 
+    /**
+     * Ce que le Markdown rendu devient sur papier : cours (.content-box), énoncés
+     * (.question-text) et réponses formatées (.imp-formatee). Spécificité d'une classe et
+     * d'une balise, sans !important : un style en ligne venu de XPro l'emporte toujours.
+     */
+    const BLOCS = ['.content-box', '.question-text', '.imp-formatee'];
+    const dans = (sel) => BLOCS.map(b => sel.split(',').map(s => `${b} ${s.trim()}`).join(', ')).join(', ');
+    const TYPO_DOCUMENT = `
+        ${dans('h1, h2, h3, h4, h5, h6')} { color: #2c3e50; line-height: 1.3; margin: 1.1em 0 .45em;
+                                            break-after: avoid; page-break-after: avoid; }
+        ${dans('h1')} { font-size: 1.45rem; }
+        ${dans('h2')} { font-size: 1.25rem; border-bottom: 1px solid #d5dde5; padding-bottom: .15em; }
+        ${dans('h3')} { font-size: 1.1rem; }
+        ${dans('h4, h5, h6')} { font-size: 1rem; }
+        ${dans('p')} { margin: 0 0 .6em; line-height: 1.5; }
+        ${dans('ul, ol')} { margin: .3em 0 .7em; padding-left: 1.6em; }
+        ${dans('ul')} { list-style: disc outside; }
+        ${dans('ol')} { list-style: decimal outside; }
+        ${dans('ul ul, ol ul')} { list-style-type: circle; margin: .15em 0; }
+        ${dans('li')} { margin: .15em 0; line-height: 1.45; }
+        ${dans('li > p')} { margin: 0; }
+        ${dans('pre')} { background: #f4f6f8; border: 1px solid #dfe5eb; border-radius: 4px;
+                          padding: 2mm 3mm; margin: .4em 0 .8em; font-size: .85rem; line-height: 1.4;
+                          white-space: pre-wrap; overflow-wrap: anywhere; overflow: visible;
+                          break-inside: avoid; page-break-inside: avoid; }
+        ${dans('code')} { font-family: Consolas, "Courier New", monospace; font-size: .9em; }
+        ${dans(':not(pre) > code')} { background: #f0f3f6; border-radius: 3px; padding: 0 .25em; }
+        ${dans('pre code')} { background: none; padding: 0; font-size: 1em; }
+        ${dans('table')} { border-collapse: collapse; margin: .5em 0 .9em; font-size: .9rem; width: auto; max-width: 100%; }
+        ${dans('th, td')} { border: 1px solid #c9d2db; padding: 1mm 2.2mm; vertical-align: top; }
+        ${dans('th')} { background: #eef2f6; font-weight: 700; }
+        ${dans('blockquote')} { margin: .5em 0; padding: .2em 0 .2em .9em; border-left: 3px solid #c9d2db; color: #555; }
+        ${dans('hr')} { border: none; border-top: 1px solid #d5dde5; margin: 1em 0; }
+        ${dans('img')} { display: block; margin: .5em auto; height: auto; }
+        ${dans('> :first-child')} { margin-top: 0; }
+        ${dans('> :last-child')} { margin-bottom: 0; }
+        ${dans('strong, b')} { font-weight: 700; }`;
+
     const STYLE_IMPRESSION = `
+        /* Corps resserré : 16 px à l'interligne 1,8 de l'écran, c'est deux fois plus de pages. */
+        html { font-size: 14px; }
         html, body { background: #fff !important; }
-        body { margin: 0; padding: 0; color: #222; }
+        body { margin: 0; padding: 0; color: #222; line-height: 1.5; }
         * { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
         .imp-page { max-width: 190mm; margin: 0 auto; padding: 6mm 4mm; }
 
@@ -435,9 +517,13 @@ const ChapterImpression = (() => {
 
         .imp-reponse { border: 1px solid #ccd3da; border-radius: 4px; padding: 2mm 3mm; background: #fbfcfd;
                        white-space: pre-wrap; overflow-wrap: anywhere; }
+        .imp-reponse.imp-formatee { white-space: normal; background: #fff; padding: 3mm 4mm; }
         .imp-lignes { margin-top: 1mm; }
         .imp-ligne { display: block; height: 8mm; border-bottom: 1px solid #b9c1c9; }
-        .reponse-formatee-apercu { max-height: none !important; overflow: visible !important; }
+        /* Une question à longue réponse tient sur plusieurs pages : elle se coupe, plutôt que
+           de laisser une page blanche avant elle. */
+        .question-box:has(.imp-formatee, .imp-texte-long) { break-inside: auto; page-break-inside: auto; }
+        ${TYPO_DOCUMENT}
 
         @page { size: A4; margin: 12mm; }
         @media print { .imp-page { max-width: none; padding: 0; } }`;
