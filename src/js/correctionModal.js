@@ -220,6 +220,16 @@ class CorrectionModal {
             return null;
         }
 
+        // 📌 La copie vit avec SA version du chapitre (lot 3, 04/12/2026) : chargée avant toute lecture de ses
+        // questions (questionsDuChapitre). Introuvable : on ne corrige pas sur la version publiée.
+        if (window.VersionsChapitres) {
+            const introuvables = await window.VersionsChapitres.precharger([[chapterConfig, chapter]]);
+            if (introuvables.length) {
+                alert("La version du chapitre de cette copie n'a pas pu être chargée (service momentanément indisponible) : réessayez dans un instant.");
+                return null;
+            }
+        }
+
         // 4bis. Mode EFFECTIF du chapitre. Le mode ne décorait rien ici jusqu'à présent :
         // le modal n'appelait pas getExamContext et se comportait pareil dans tous les modes.
         // Le mode consigne, lui, change la posture de correction (champs vides normaux,

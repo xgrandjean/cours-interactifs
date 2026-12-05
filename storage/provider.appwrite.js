@@ -65,8 +65,17 @@ AppwriteProvider.prototype.setSession = function (jwt, ownerId) {
  * produiraient le même ID de document et s'écraseraient mutuellement — Appwrite
  * n'a pas ici de clé composite (owner_id, key) comme la contrainte SQL de
  * Supabase, l'unicité doit donc être fabriquée dans l'ID lui-même.
+ *
+ * Une image des questions (`image:<empreinte>`, 32 caractères hexadécimaux, 04/12/2026) prend son
+ * ID dans son empreinte : des milliers de clés de plus rendraient probable une collision des
+ * 32 bits du FNV, qui écraserait un autre document sans rien dire. Hors mode Web seulement.
+ * Même règle dans _appwriteDocId (XPro : ipcCoursInteractifs.js, formulaireGestionServeurBase_ipc.js).
  */
 AppwriteProvider.prototype._docId = function (key) {
+    const image = !this._ownerId && /^image:[0-9a-f]{32}$/.test(key);
+    if (image) return 'i' + key.slice(6);
+    // Une version de chapitre (lot 3, 04/12/2026) : son empreinte aussi, préfixée c.
+    if (!this._ownerId && /^chapitre:[0-9a-f]{32}$/.test(key)) return 'c' + key.slice(9);
     const seed = this._ownerId ? (this._ownerId + '::' + key) : key;
     let hash = 0x811c9dc5;
     for (let i = 0; i < seed.length; i++) {

@@ -297,10 +297,20 @@ class StudentCorrectionModal extends CorrectionModal {
                 }
             }
 
-            const chapterConfig = window.chaptersIndex?.chapters?.find(ch => ch.id == chapterId);
+            let chapterConfig = window.chaptersIndex?.chapters?.find(ch => ch.id == chapterId);
             if (!chapterConfig) {
                 alert('Configuration du chapitre introuvable.');
                 return null;
+            }
+
+            // 📌 Le corrigé de SA copie : sa version du chapitre (lot 3, 04/12/2026), même republié depuis.
+            if (window.VersionsChapitres) {
+                const versionCopie = await window.VersionsChapitres.pourLaCopie(chapterConfig, chapter);
+                if (versionCopie.introuvable) {
+                    alert("Le corrigé n'a pas pu être chargé (service momentanément indisponible) : réessayez dans un instant.");
+                    return null;
+                }
+                chapterConfig = versionCopie.config;
             }
 
             // ✅ Lire la config spécifique du chapitre avec la bonne clé

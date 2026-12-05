@@ -365,9 +365,9 @@ const ChapterBilan = {
 
         // Les questions de CET apprenant (tirage) ; avec un tirage, le total est le leur.
         const allQuestions = questionsDuChapitre(finalConfig, chapter);
-        // Tirage ou copie rendue (questions figées au rendu, 01/12/2026) : les points de SES questions.
-        const copieRendue = typeof dateDuRendu === 'function' && !!dateDuRendu(chapter);
-        const totalPossiblePoints = ((Array.isArray(chapter.questionsTirees) || copieRendue) ? 0 : finalConfig.maxPoints)
+        // Tirage : les points de SES questions ; sinon le total de SA version du chapitre (lot 3, 04/12/2026).
+        const configCopie = typeof configDeLaCopie === 'function' ? configDeLaCopie(finalConfig, chapter) : finalConfig;
+        const totalPossiblePoints = (Array.isArray(chapter.questionsTirees) ? 0 : configCopie.maxPoints)
             || allQuestions.reduce((sum, q) => sum + q.points, 0);
         const noteMax = APP_CONFIG.MAX_NOTE;
 

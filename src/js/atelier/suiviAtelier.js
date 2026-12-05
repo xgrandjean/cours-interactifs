@@ -661,6 +661,10 @@ const SuiviAtelier = {
         const attentes = await this._attentes(apprenant.id);
         const chapitres = await this._chapitres();
         const progression = await storage.get(this._cleProgression(apprenant.id));
+        // 📌 Chaque copie a SA version du chapitre (lot 3, 04/12/2026) : chargée avant de compter ses questions.
+        if (window.VersionsChapitres) {
+            await window.VersionsChapitres.precharger(window.VersionsChapitres.pairesDeLaProgression(chapitres, progression));
+        }
 
         liste.innerHTML = '';
 
@@ -698,7 +702,10 @@ const SuiviAtelier = {
         liste.innerHTML = '<p>Chargement…</p>';
 
         const progression = await storage.get(this._cleProgression(apprenant.id));
-        // Les questions de CET apprenant (tirage) : une question non tirée n'est pas à corriger.
+        if (window.VersionsChapitres) {
+            await window.VersionsChapitres.precharger([[chapitre, progression?.chapters?.[chapitre.id]]]);
+        }
+        // Les questions de CET apprenant (sa version, son tirage) : une question non tirée n'est pas à corriger.
         const questions = questionsDuChapitre(chapitre, progression?.chapters?.[chapitre.id]);
 
         if (!questions.length) {
@@ -792,7 +799,19 @@ const SuiviAtelier = {
 
         const donneesCours = await staticJson.get('/parcours/cours.json');
         const parcours = donneesCours?.parcours?.find(p => p.slug === this.slug);
-        const chapitre = parcours?.chapitres?.find(c => String(c.id) === String(chapitreId));
+        const chapitrePublie = parcours?.chapitres?.find(c => String(c.id) === String(chapitreId));
+        // 📌 La question se lit dans la version du chapitre de CETTE copie (lot 3, 04/12/2026) : la consigne
+        // que l'apprenant a eue sous les yeux, même republiée depuis.
+        const entreeCopie = progression.chapters?.[chapitreId];
+        let chapitre = chapitrePublie;
+        if (chapitrePublie && window.VersionsChapitres) {
+            const versionCopie = await window.VersionsChapitres.pourLaCopie(chapitrePublie, entreeCopie);
+            if (versionCopie.introuvable) {
+                this._message(zone, "La version du chapitre de cette copie n'a pas pu être chargée : réessayez dans un instant.");
+                return false;
+            }
+            chapitre = versionCopie.config;
+        }
         const question = chapitre?.questions?.find(q => q.id === questionId);
         if (!question) {
             this._message(zone, 'Question introuvable dans ce parcours.');

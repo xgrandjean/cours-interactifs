@@ -74,7 +74,16 @@ async function loadChapterConfig() {
                 }
             }
 
-            const staticConfig = window.chaptersIndex?.chapters?.find(ch => ch.id == chapterId);
+            let staticConfig = window.chaptersIndex?.chapters?.find(ch => ch.id == chapterId);
+            // 📌 La version de la copie (chapter_template.html, versionDeLaPage) remplace le chapitre publié pour
+            // toute la page : questions, points, compteurs. Les réglages restent ceux de chapter_config.
+            const deLaCopie = window.chapitreDeLaCopie;
+            if (staticConfig && deLaCopie && String(deLaCopie.id) === String(staticConfig.id) && deLaCopie !== staticConfig) {
+                const rang = window.chaptersIndex.chapters.indexOf(staticConfig);
+                window.chaptersIndex.chapters = window.chaptersIndex.chapters.slice();
+                window.chaptersIndex.chapters[rang] = deLaCopie;
+                staticConfig = deLaCopie;
+            }
             
             const slug = window.currentParcoursSlug || (window.Parcours ? Parcours.slug : null);
             const configKey = slug ? `${slug}:config:chapter_config` : 'chapter_config';
@@ -144,6 +153,15 @@ async function initProgression({ lectureSeule = false } = {}) {
         ChapterSession.progress =
             (pm.loadProgress ? await pm.loadProgress(ChapterSession.studentId) : null)
             || (pm.initProgress ? pm.initProgress(ChapterSession.studentId, 'Apprenant', null) : { chapters: {} });
+    } else if (window.versionChapitreIntrouvable) {
+        // 📌 La copie a sa version du chapitre (lot 3, 04/12/2026), qui n'a pas pu être chargée : jamais la version
+        // publiée à sa place quand on écrit. Lecture seule, comme une progression illisible.
+        console.error('[chapitre] version du chapitre de la copie introuvable, page en lecture seule');
+        lectureSeule = true;
+        ChapterSession.ecritureBloquee = true;
+        ChapterSession.progress = (pm.loadProgress ? await pm.loadProgress(ChapterSession.studentId) : null)
+            || (pm.initProgress ? pm.initProgress(ChapterSession.studentId, 'Apprenant', null) : { chapters: {} });
+        afficherProgressionIllisible();
     } else {
         try {
             ChapterSession.progress = await pm.getOrCreateStudentProgress(
@@ -444,12 +462,8 @@ function afficherProgressionIllisible() {
  * ChapterOrdre.appliquer, contenu encore masqué. Sans tirage : rien.
  */
 function retirerQuestionsNonTirees(chapitre) {
-    // 📌 Une copie rendue garde les questions de son rendu (progressManager.js,
-    // questionsDeLaCopieRendue, 01/12/2026) : une question publiée depuis n'y paraît pas.
-    const copieRendue = typeof questionsDeLaCopieRendue === 'function'
-        ? questionsDeLaCopieRendue(window.currentChapterConfig, chapitre) : null;
-    const tirees = copieRendue ? new Set(copieRendue.map(q => String(q.id)))
-        : (chapitre && Array.isArray(chapitre.questionsTirees) ? new Set(chapitre.questionsTirees.map(String)) : null);
+    // La page montre déjà la version de la copie (chapter_template.html, lot 3) : seul le tirage reste à appliquer.
+    const tirees = chapitre && Array.isArray(chapitre.questionsTirees) ? new Set(chapitre.questionsTirees.map(String)) : null;
     if (!tirees) return 0;
     let retirees = 0;
     document.querySelectorAll('.question-section[data-question-id]').forEach(section => {

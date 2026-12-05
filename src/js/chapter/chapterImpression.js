@@ -534,6 +534,9 @@ const ChapterImpression = (() => {
 
     /** Le document complet à imprimer, ou null s'il ne reste rien avec ces choix. */
     async function documentComplet(options) {
+        // Les images des questions reçoivent leur source après coup (core/imagesQuestions.js) : la copie de
+        // la page ne doit partir qu'une fois qu'elles l'ont.
+        if (window.ImagesQuestions) await window.ImagesQuestions.toutesChargees(document.querySelector('.chapter-content'));
         const contenu = construireContenu(options);
         if (!contenu) return null;
         const titre = document.getElementById('chapter-title')?.textContent?.trim() || 'Chapitre';

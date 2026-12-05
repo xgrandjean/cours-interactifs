@@ -1011,6 +1011,12 @@ class TeacherDashboard {
             hasData: !!data,
             chapterCount: data?.chapters ? Object.keys(data.chapters).length : 0,
         });
+        // 📌 Chaque copie vit avec SA version du chapitre (lot 3, 04/12/2026) : on charge ici, une fois par
+        // navigateur, celles qui ne sont pas la version publiée — toutes les vues du tableau de bord les lisent
+        // ensuite sans attendre (questionsDuChapitre, core/versionsChapitres.js).
+        if (data && window.VersionsChapitres && Array.isArray(this.chapters)) {
+            await window.VersionsChapitres.precharger(window.VersionsChapitres.pairesDeLaProgression(this.chapters, data));
+        }
         return data || {
             chapters: {},
             scores: {},

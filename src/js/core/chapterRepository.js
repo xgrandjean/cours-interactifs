@@ -150,7 +150,7 @@ export class ChapterRepository {
      * réglages du parcours dès que l'empreinte du contenu différait de celle de la progression —
      * dormant tant que XPro ne publie pas d'empreinte, mais une republication l'aurait déclenché
      * pour toute la classe. Retiré le 01/12/2026 (décision de l'utilisateur) : une republication ne
-     * touche jamais une copie rendue (progressManager.js, questionsDeLaCopieRendue).
+     * touche jamais une copie commencée (elle vit avec sa version du chapitre, core/versionsChapitres.js).
      */
     async ensureConsistency(token) {
         return this.getStudentProgress(token);

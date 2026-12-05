@@ -344,6 +344,25 @@ class TeacherUsers {
         }
     }
 
+    /**
+     * Après la suppression d'apprenants, les images et les versions de chapitre que plus personne ne suit (lot 4 des
+     * images des questions, 04/12/2026, core/nettoyageBaseCours.js) : ce que ni cours.json ni une copie ne nomme et qui
+     * est sorti de la publication depuis au moins 30 jours. Sans attendre ni rien bloquer : un échec est seulement
+     * journalisé, le nettoyage se refait à la suppression suivante ou depuis XPro (« Gestion de la base de données »).
+     */
+    async nettoyerApresSuppression() {
+        if (!window.NettoyageBaseCours || !window._storageProvider || !window._parcoursProvider) return;
+        try {
+            const r = await window.NettoyageBaseCours.nettoyer(
+                { app: window._storageProvider, parcours: window._parcoursProvider }, { appliquer: true });
+            console.log('[nettoyage] ' + r.supprimees.images.length + ' image(s) et ' + r.supprimees.chapitres.length +
+                ' version(s) de chapitre supprimée(s) ; ' + r.images.dansLeDelai.length + ' image(s) gardée(s) dans le délai' +
+                (r.echecs.length ? ' ; échecs : ' + r.echecs.join(' ; ') : ''));
+        } catch (e) {
+            console.warn('[nettoyage] après suppression impossible :', e && e.message);
+        }
+    }
+
     async deleteUser(studentId) {
         const student = this.students.find(s => s.id === studentId);
         if (!student) return;
@@ -374,6 +393,7 @@ class TeacherUsers {
 
             alert('✅ Apprenant supprimé avec succès !');
             this.refresh();
+            this.nettoyerApresSuppression();
         } catch (error) {
             console.error('❌ Erreur suppression apprenant:', error);
             alert('❌ Une erreur est survenue lors de la suppression.');
@@ -593,6 +613,7 @@ class TeacherUsers {
 
             alert(`✅ ${filtered.length} apprenant(s) supprimé(s) avec succès !`);
             this.refresh();
+            this.nettoyerApresSuppression();
         } catch (error) {
             console.error('❌ Erreur suppression en masse:', error);
             alert('❌ Une erreur est survenue lors de la suppression.');

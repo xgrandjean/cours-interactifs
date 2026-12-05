@@ -314,6 +314,7 @@
                     alert('Ce chapitre ne contient aucune question : rien à imprimer.');
                     return;
                 }
+                this._images = await this._imagesDesQuestions(chapitre, questions);
 
                 // Une empreinte par apprenant, donc une boucle d'await : le calcul est
                 // asynchrone, et rien ici ne peut être calculé d'avance. Sans QRCode, on
@@ -403,12 +404,8 @@
                 ? `<ol class="propositions">${q.options.map(o => `<li><span class="case"></span>${this._echapper(o)}</li>`).join('')}</ol>`
                 : '';
 
-            // Une image d'énoncé est référencée relativement à la page du parcours ; dans le
-            // document que l'on fabrique, ce chemin ne veut plus rien dire. On le résout en
-            // absolu. Non testé sur des données réelles : les jeux d'essai n'en contiennent pas.
-            const image = q.imageQuestion
-                ? `<p class="image-enonce"><img src="${this._echapper(this._absolu(q.imageQuestion))}" alt=""></p>`
-                : '';
+            // Les images de l'énoncé, préparées par _imagesDesQuestions (source résolue, légende dessous).
+            const image = (this._images && this._images.get(q.id)) || '';
 
             // Hauteur de la zone de réponse selon le type et la « Place pour répondre » choisie
             // (core/placeReponse.js, règle partagée avec chapterImpression.js) : une question
@@ -473,8 +470,32 @@
             return `<div class="qr-nom" aria-hidden="true">${colonnes}</div>`;
         },
 
-        _absolu(src) {
-            try { return new URL(src, window.location.href).href; } catch (e) { return src; }
+        /**
+         * Les images de chaque question, prêtes à imprimer : Map id → HTML. Depuis le lot 2 des images
+         * (04/12/2026), cours.json ne porte que leurs empreintes ; on reprend les balises de la question
+         * publiée (items[]._html : ordre, légendes) et on leur donne leur source (core/imagesQuestions.js),
+         * le document imprimé n'ayant pas le résolveur. Les images publiées : la feuille sert à de
+         * nouvelles copies. Une image introuvable n'est pas imprimée.
+         */
+        async _imagesDesQuestions(chapitre, questions) {
+            const resultat = new Map();
+            if (!window.ImagesQuestions || typeof DOMParser !== 'function') return resultat;
+            const items = new Map((chapitre.items || []).filter(it => it && it.id).map(it => [it.id, it]));
+            for (const q of questions) {
+                if (!Array.isArray(q.images) || !q.images.length) continue;
+                const item = items.get(q.id);
+                const doc = new DOMParser().parseFromString(item && item._html ? item._html : '', 'text/html');
+                const blocs = [];
+                for (const img of doc.querySelectorAll('img[data-image]')) {
+                    const uri = await window.ImagesQuestions.charger(img.getAttribute('data-image'));
+                    if (!uri) continue;
+                    const legende = img.getAttribute('alt') || '';
+                    blocs.push(`<p class="image-enonce"><img src="${this._echapper(uri)}" alt="${this._echapper(legende)}">`
+                        + (legende ? `<br><small>${this._echapper(legende)}</small>` : '') + '</p>');
+                }
+                if (blocs.length) resultat.set(q.id, blocs.join(''));
+            }
+            return resultat;
         },
 
         /**
@@ -616,10 +637,13 @@
             doc.close();
         },
 
+        // Sert dans le texte ET dans les attributs (value, title, alt) : les guillemets doivent
+        // donc l'être aussi — innerHTML ne les échappe pas, et une légende « "blanc" » coupait
+        // l'attribut alt de son image (constaté le 04/12/2026).
         _echapper(texte) {
             const div = document.createElement('div');
             div.textContent = String(texte ?? '');
-            return div.innerHTML;
+            return div.innerHTML.replace(/"/g, '&quot;').replace(/'/g, '&#39;');
         }
     };
 

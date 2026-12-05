@@ -22,6 +22,8 @@
     <script src="../../src/js/progressManager.js"></script>
     <script src="../../src/js/core/getExamContext.js"></script>
     <script src="../../src/js/core/utils.js"></script>
+    <script src="../../src/js/core/imagesQuestions.js"></script>
+    <script src="../../src/js/core/versionsChapitres.js"></script>
     <script src="../../src/js/core/chapterSession.js"></script>
     <script src="../../src/js/vendor/marked.umd.js"></script>
     <script src="../../src/js/core/reponseFormatee.js"></script>
@@ -104,7 +106,17 @@
         window.currentParcoursSlug = parcoursSlug;
         window.currentChapitreId   = chapitreId;
 
-        const chapitre = await window.getChapitre(parcoursSlug, chapitreId);
+        let chapitre = await window.getChapitre(parcoursSlug, chapitreId);
+
+        // 📌 La copie de l'apprenant vit avec SA version du chapitre (lot 3, 04/12/2026) : ses questions, ses
+        // images, ses points, même republié depuis (progressManager.js, versionDeLaPage). Version introuvable : la
+        // page s'ouvre en lecture seule (chapitre.js), jamais sur la version publiée.
+        if (chapitre && window.ProgressManager && window.ProgressManager.versionDeLaPage) {
+            const page = await window.ProgressManager.versionDeLaPage(chapitre);
+            chapitre = page.config;
+            window.chapitreDeLaCopie = chapitre;
+            window.versionChapitreIntrouvable = page.introuvable;
+        }
 
         if (!chapitre) {
             document.getElementById('chapter-loader').textContent = '❌ Chapitre introuvable.';

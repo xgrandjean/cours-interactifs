@@ -333,6 +333,15 @@ footer {
     margin: 0 0 1.5rem 0;
 }
 
+/* Une image placée par un repère [image N] au milieu d'une phrase (XPro, 04/12/2026) : dans la ligne. */
+.question-illustration.question-illustration-en-ligne,
+.course-content .question-illustration.question-illustration-en-ligne {
+    display: inline-block;
+    vertical-align: middle;
+    max-width: 100%;
+    margin: 0 0.25em;
+}
+
 /* Indication (contenu caché) */
 .hint-container {
     margin: 0 1.5rem 1rem 1.5rem;

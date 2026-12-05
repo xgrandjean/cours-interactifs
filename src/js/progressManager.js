@@ -104,6 +104,36 @@ function prechargerProgression(studentId) {
     _progressionsPrechargees.set(studentId, promesse);
 }
 
+/**
+ * 📌 Le chapitre que la page doit afficher pour la copie de l'apprenant (lot 3, 04/12/2026) : SA version si elle a
+ * noté une autre que la version publiée (core/versionsChapitres.js), sinon le chapitre publié. Appelée par
+ * chapter_template.html AVANT d'écrire les questions dans la page. La progression est lue par le préchargement, qui
+ * reste à consommer par loadProgress : rien n'est lu deux fois. Simulation (purgée d'abord) : le chapitre publié.
+ * @returns {Promise<{config: Object, introuvable: boolean}>} introuvable : la version de la copie n'a pas pu être
+ *   chargée — la page s'ouvre alors en lecture seule (chapitre.js), jamais sur la version publiée en écrivant.
+ */
+async function versionDeLaPage(chapitrePublie) {
+    const neutre = { config: chapitrePublie, introuvable: false };
+    if (!chapitrePublie || typeof window === 'undefined' || !window.VersionsChapitres) return neutre;
+    if (window.Simulation && Simulation.active && Simulation.active()) return neutre;
+    const id = getCurrentStudentId();
+    if (!id || id === 'anonymous') return neutre;
+    let progression = null;
+    try {
+        const vueFormateur = !!(window.Parcours && Parcours.estVueFormateur && Parcours.estVueFormateur());
+        if (vueFormateur) {
+            progression = await lireProgression(id);
+        } else {
+            prechargerProgression(id);
+            progression = await (_progressionsPrechargees.get(id) || lireProgression(id));
+        }
+    } catch (_) {
+        return neutre;   // progression illisible : la page s'ouvrira en lecture seule (initProgression)
+    }
+    const entree = progression && progression.chapters ? progression.chapters[chapitrePublie.id] : null;
+    return window.VersionsChapitres.pourLaCopie(chapitrePublie, entree);
+}
+
 async function loadProgress(studentId, options = {}) {
     const strict = !!(options && options.strict);
     try {
@@ -575,20 +605,32 @@ function tirerQuestions(chapterConfig) {
 }
 
 /**
- * LES QUESTIONS DE CET APPRENANT : celles du chapitre publié, réduites à son tirage s'il en a
- * un. Seule source pour toutes les vues ; sans tirage, la liste complète, comme avant.
+ * LES QUESTIONS DE CET APPRENANT : celles de SA version du chapitre, réduites à son tirage s'il en a
+ * un. Seule source pour toutes les vues ; sans tirage, la liste complète.
  *
- * 📌 UNE COPIE RENDUE NE SUIT PLUS LES REPUBLICATIONS (décision de l'utilisateur, 01/12/2026) :
- * ses questions sont celles qu'elle avait au rendu (questionsDeLaCopieRendue). Une question
- * ajoutée depuis n'y entre pas, une question retirée y reste avec ses points, des points changés
- * ne la touchent pas. COPIE dans XPro : questionsDeLEleve (formulaireProgressionApprenant.js).
+ * 📌 UNE COPIE COMMENCÉE VIT AVEC SA VERSION (« ce qui est fait est fait », décision de l'utilisateur du
+ * 04/12/2026, remplace la règle du 01/12 « figée au rendu ») : à son premier enregistrement, la copie note la
+ * version publiée du chapitre (`versionChapitre`, noterVersionPubliee) et lit ensuite toujours celle-là — en
+ * cours, rendue, en reprise, corrigée (core/versionsChapitres.js). Seule une réinitialisation, ou le geste admin
+ * de XPro « Relire la version publiée », la fait repartir de la version publiée. Les réglages (mode, dates…)
+ * restent lus en direct. COPIE dans XPro : questionsDeLEleve (formulaireProgressionApprenant.js).
+ *
+ * La version doit avoir été chargée avant (VersionsChapitres.precharger / pourLaCopie) : sinon, la version
+ * publiée, avec un avertissement dans la console.
  */
 function questionsDuChapitre(chapterConfig, chapitre) {
-    const publiees = questionsPubliees(chapterConfig, chapitre);
-    return questionsDeLaCopieRendue(chapterConfig, chapitre, publiees) || publiees;
+    return questionsPubliees(configDeLaCopie(chapterConfig, chapitre), chapitre);
 }
 
-/** Les questions publiées pour cet apprenant (son tirage), sans tenir compte d'un rendu. */
+/** Le chapitre tel que cette copie le voit : réglages du chapitre publié, contenu de SA version (déjà chargée). */
+function configDeLaCopie(chapterConfig, chapitre) {
+    if (typeof window !== 'undefined' && window.VersionsChapitres) {
+        return window.VersionsChapitres.configDeLaCopie(chapterConfig, chapitre);
+    }
+    return chapterConfig;
+}
+
+/** Les questions de ce chapitre (tel que donné) pour cet apprenant : son tirage, sinon toutes. */
 function questionsPubliees(chapterConfig, chapitre) {
     const toutes = (chapterConfig && Array.isArray(chapterConfig.questions)) ? chapterConfig.questions : [];
     const tirees = chapitre && Array.isArray(chapitre.questionsTirees) ? chapitre.questionsTirees : null;
@@ -598,75 +640,78 @@ function questionsPubliees(chapterConfig, chapitre) {
 }
 
 const STATUTS_RENDUS = ['submitted', 'late_submitted', 'validated'];
-const TEXTE_QUESTION_RETIREE = 'Question retirée du parcours depuis le rendu';
 
-/** La date du rendu d'une copie rendue (ou validée), sinon null : la copie suit le contenu publié. */
+/** La date du rendu d'une copie rendue (ou validée), sinon null. */
 function dateDuRendu(chapitre) {
     if (!chapitre || !STATUTS_RENDUS.includes(chapitre.submissionStatus)) return null;
     return chapitre.submittedAt || chapitre.validatedAt || null;
 }
 
 /**
- * Les questions d'une copie rendue, ou null si elle ne l'est pas.
- *   - Liste figée au rendu (`questionsAuRendu`, figerQuestionsAuRendu) : ses questions, avec les
- *     points et le type de correction du rendu. Une question retirée du parcours devient une
- *     question « retirée » (retireeDuParcours) qui garde ses points ; un énoncé changé depuis le
- *     rendu est signalé (modifieeDepuisRendu, empreinte questionHash).
- *   - Copie rendue sans liste (rendue avant le 01/12/2026, ou rendue par un geste du formateur) :
- *     les questions dont l'entrée existait au rendu (createdAt ≤ date du rendu) ; une question
- *     retirée depuis en sort (ses points ne sont pas connus), une question ajoutée n'y entre pas.
- * Pure : rien n'est écrit dans la copie.
+ * 📌 La copie note la version publiée du chapitre (`versionChapitre`), si elle n'en a pas encore : à son premier
+ * enregistrement (initChapter, gelerContexteChapitre) et, une seule fois, pour une copie commencée avant le lot 3
+ * (ensureChapterInitialized). L'ancienne liste figée au rendu (`questionsAuRendu`, 01/12/2026) disparaît alors.
+ * Rend true si la copie a changé. Le mode Entraînement n'écrit rien : il ne passe pas ici.
  */
-function questionsDeLaCopieRendue(chapterConfig, chapitre, publiees = questionsPubliees(chapterConfig, chapitre)) {
-    const rendu = dateDuRendu(chapitre);
-    if (!rendu) return null;
-    const toutes = (chapterConfig && Array.isArray(chapterConfig.questions)) ? chapterConfig.questions : [];
-    const parId = new Map(toutes.map(q => [String(q.id), q]));
-
-    if (Array.isArray(chapitre.questionsAuRendu)) {
-        return chapitre.questionsAuRendu.map(f => {
-            const q = parId.get(String(f.id));
-            if (!q) {
-                return { id: f.id, type: f.type || '', correctionType: f.correctionType || 'auto',
-                         points: Number(f.points) || 0, title: TEXTE_QUESTION_RETIREE,
-                         questionText: TEXTE_QUESTION_RETIREE, retireeDuParcours: true };
-            }
-            const copie = { ...q, points: Number(f.points) || 0 };
-            if (f.correctionType) copie.correctionType = f.correctionType;
-            if (f.questionHash && q.questionHash && f.questionHash !== q.questionHash) copie.modifieeDepuisRendu = true;
-            return copie;
-        });
+function noterVersionPubliee(chapitre, chapterConfig) {
+    if (!chapitre || !chapterConfig) return false;
+    let change = false;
+    if (!chapitre.versionChapitre && typeof chapterConfig.version === 'string' && chapterConfig.version) {
+        chapitre.versionChapitre = chapterConfig.version;
+        change = true;
     }
-
-    const instant = Date.parse(rendu);
-    const entrees = chapitre.questions || {};
-    const presentes = new Set(Object.keys(entrees).filter(id => !String(id).startsWith('course_')
-        && !(Date.parse(entrees[id] && entrees[id].createdAt) > instant)));
-    if (!presentes.size) return null;
-    return publiees.filter(q => presentes.has(String(q.id)));
+    if (chapitre.versionChapitre && 'questionsAuRendu' in chapitre) {
+        delete chapitre.questionsAuRendu;
+        change = true;
+    }
+    return change;
 }
 
 /**
- * 📌 Fige au rendu la liste des questions de la copie (identifiant, points, type de correction,
- * type, empreinte de l'énoncé) — quelques octets par question. Ne refige pas une liste déjà
- * posée ; libererQuestionsAuRendu l'efface à une reprise.
+ * 📌 « Relire la version publiée » (geste admin de XPro, lot 3, 04/12/2026) : la copie quitte SA version du chapitre
+ * pour la version publiée. Les réponses aux questions que la version publiée n'a plus sont PERDUES (leurs entrées
+ * sont retirées, le formateur en est prévenu avant) ; les questions nouvelles entrent vierges, dans la limite du
+ * tirage de l'apprenant s'il en a un (questionsTirees : une question nouvelle hors tirage n'entre pas) ; les cours
+ * à valider suivent la version publiée. Compteurs, avancement et points recomptés sur les entrées gardées
+ * (recomputeChapterStats, comme à chaque enregistrement du site) ; dates de rendu et `updatedAt` non touchés, la
+ * note publiée (`noteAttribuee`) non plus : la correction la recalcule. `chapterConfig` : le chapitre PUBLIÉ.
+ * @returns {{ retirees: string[], ajoutees: string[], change: boolean }}
  */
-function figerQuestionsAuRendu(chapitre, chapterConfig) {
-    if (!chapitre || !chapterConfig || Array.isArray(chapitre.questionsAuRendu)) return;
-    const publiees = questionsPubliees(chapterConfig, chapitre);
-    if (!publiees.length) return;
-    chapitre.questionsAuRendu = publiees.map(q => ({
-        id: String(q.id),
-        points: Number(q.points) || 0,
-        correctionType: q.correctionType || 'auto',
-        type: q.type || '',
-        questionHash: q.questionHash || null,
-    }));
-}
-
-/** Une copie renvoyée en reprise (ou remise à « non rendue ») suit de nouveau le contenu publié. */
-function libererQuestionsAuRendu(chapitre) {
-    if (chapitre && 'questionsAuRendu' in chapitre) delete chapitre.questionsAuRendu;
+function relireVersionPubliee(chapitre, chapterConfig) {
+    const resultat = { retirees: [], ajoutees: [], change: false };
+    if (!chapitre || !chapterConfig || typeof chapterConfig.version !== 'string' || !chapterConfig.version) return resultat;
+    if (!chapitre.questions || typeof chapitre.questions !== 'object') chapitre.questions = {};
+    const questions = questionsPubliees(chapterConfig, chapitre);
+    const garde = new Set(questions.map(q => String(q.id)));
+    const cours = Number(chapterConfig.courseValidationCount) || 0;
+    Object.keys(chapitre.questions).forEach(id => {
+        const m = /^course_(\d+)$/.exec(id);
+        if (m ? Number(m[1]) >= cours : !garde.has(String(id))) {
+            delete chapitre.questions[id];
+            resultat.retirees.push(String(id));
+        }
+    });
+    questions.forEach(q => {
+        if (!chapitre.questions[q.id]) {
+            chapitre.questions[q.id] = initQuestion(q);
+            resultat.ajoutees.push(String(q.id));
+        }
+    });
+    for (let i = 0; i < cours; i++) {
+        if (!chapitre.questions['course_' + i]) {
+            chapitre.questions['course_' + i] = { ...initQuestion({ questionHash: 'course_' + i }), questionHash: 'course_' + i, needsManualCorrection: false };
+        }
+    }
+    resultat.change = chapitre.versionChapitre !== chapterConfig.version || resultat.retirees.length > 0 || resultat.ajoutees.length > 0;
+    chapitre.versionChapitre = chapterConfig.version;
+    delete chapitre.questionsAuRendu;
+    if (chapterConfig.chapterHash) chapitre.chapterHash = chapterConfig.chapterHash;
+    chapitre.questionCount = questions.length;
+    chapitre.courseValidationCount = cours;
+    chapitre.progressItemCount = questions.length + cours;
+    chapitre.maxPoints = Array.isArray(chapitre.questionsTirees) ? totalPoints(questions) : (chapterConfig.maxPoints || totalPoints(questions));
+    recomputeChapterStats(chapitre, chapterConfig);
+    return resultat;
 }
 
 /** Total des points d'une liste de questions. */
@@ -818,6 +863,8 @@ function initChapter(chapterConfig, jeton) {
     frozenSortiePage: chapterConfig.sortiePage === true ? true : null,
     // Questions tirées pour cet apprenant (null = toutes) : voir tirerQuestions.
     questionsTirees,
+    // 📌 La version du chapitre que cette copie suivra toujours (noterVersionPubliee, lot 3, 04/12/2026).
+    versionChapitre: chapterConfig.version || null,
     frozenAt: now,
 
     questions
@@ -1405,7 +1452,6 @@ function setSubmissionStatus(chapter, statut) {
         case 'returned_for_revision':
             chapter.revisionRequestedAt = now;
             chapter.validatedAt = null;
-            libererQuestionsAuRendu(chapter);   // 📌 la reprise suit le contenu publié
             break;
 
         case 'submitted':
@@ -1419,7 +1465,6 @@ function setSubmissionStatus(chapter, statut) {
             chapter.submittedAt = null;
             chapter.validatedAt = null;
             chapter.revisionRequestedAt = null;
-            libererQuestionsAuRendu(chapter);
             break;
 
         default:
@@ -1533,6 +1578,9 @@ function gelerContexteChapitre(chapter, config, jeton) {
     // Le tirage se fait ici pour une entrée créée d'avance (unlockNextChapter, geste du
     // formateur) : au vrai premier accès, avec la config effective. Les questions non tirées
     // créées d'avance sont retirées, les compteurs recomptés.
+    // 📌 La version du chapitre, notée au vrai premier accès avec le tirage (lot 3, 04/12/2026).
+    chapter.versionChapitre        = null;
+    noterVersionPubliee(chapter, config);
     chapter.questionsTirees        = tirerQuestions(config);
     appliquerTirage(chapter, config);
     chapter.frozenAt               = new Date().toISOString();
@@ -1553,6 +1601,7 @@ function degelerContexteChapitre(chapter) {
     chapter.frozenNoteRetenue      = null;
     chapter.frozenSortiePage       = null;
     chapter.questionsTirees        = null;   // le tirage se fera au vrai premier accès
+    chapter.versionChapitre        = null;   // la version aussi (noterVersionPubliee)
     chapter.frozenAt               = null;
 }
 
@@ -1607,16 +1656,18 @@ function ensureChapterInitialized(progress, chaptersConfig) {
 
     const entree = progress.chapters[chapterId];
 
+    // 📌 Une copie commencée avant le lot 3 (04/12/2026) note ici, une seule fois, la version publiée : elle
+    // la suivra désormais (noterVersionPubliee). Une copie qui en a une la garde.
+    noterVersionPubliee(entree, chapterConfig);
+
     // Une entrée créée par un geste du formateur (statut forcé, appréciation de suivi)
     // avant le premier accès de l'apprenant peut arriver ici sans sa table de questions.
     if (!entree.questions) entree.questions = {};
 
     // S'assurer que toutes les questions DE CET APPRENANT sont initialisées : avec un tirage,
     // seulement les tirées (sinon elles reviendraient à chaque ouverture).
-    // Une copie rendue n'a que ses questions du rendu (questionsDuChapitre) : une question publiée
-    // depuis n'y entre plus (01/12/2026), et une question retirée n'y renaît pas.
+    // Les questions de SA version (questionsDuChapitre) : une question publiée depuis n'y entre pas.
     questionsDuChapitre(chapterConfig, entree).forEach(q => {
-        if (q.retireeDuParcours) return;
         if (!entree.questions[q.id]) {
             entree.questions[q.id] = initQuestion(q);
         }
@@ -1750,8 +1801,7 @@ function restoreQuestionState(questionId, questionData, { sansVerdict = false } 
  * @param {Object} progress - La progression de l'apprenant
  * @param {string|number} chapterId - L'ID du chapitre
  * @param {string} submissionDeadline - Date limite de rendu (ISO)
- * @param {Object} [chapterConfig] - le chapitre publié : ses questions sont figées dans la copie
- *   (figerQuestionsAuRendu, 01/12/2026)
+ * @param {Object} [chapterConfig] - le chapitre publié (inutilisé depuis le lot 3 : la copie a sa version)
  */
 function submitChapter(progress, chapterId, submissionDeadline, chapterConfig) {
     const chapter = progress.chapters[chapterId];
@@ -1765,8 +1815,6 @@ function submitChapter(progress, chapterId, submissionDeadline, chapterConfig) {
     // setSubmissionStatus s'en charge.
     chapter.submittedAt = now;
     setSubmissionStatus(chapter, isLate ? "late_submitted" : "submitted");
-    // 📌 Les questions de la copie au rendu : une republication ne la touche plus.
-    figerQuestionsAuRendu(chapter, chapterConfig);
     
     // Mettre à jour manualCorrectionStatus pour questions nécessitant correction.
     // UNE QUESTION DÉJÀ CORRIGÉE PAR LE FORMATEUR LE RESTE (2026-11-06) : en atelier, l'apprenant
@@ -2150,6 +2198,7 @@ window.ProgressManager = {
     // Chargement / Sauvegarde (async)
     loadProgress,
     prechargerProgression,
+    versionDeLaPage,
     saveProgress,
     saveProgressDiffere,     // sauvegarde groupée (réponses), cf. DELAI_SAUVEGARDE_GROUPEE_MS
     envoyerDifferees,
@@ -2160,9 +2209,9 @@ window.ProgressManager = {
     tirerQuestions,
     questionsDuChapitre,
     questionsPubliees,
-    questionsDeLaCopieRendue,
-    figerQuestionsAuRendu,
-    libererQuestionsAuRendu,
+    configDeLaCopie,
+    noterVersionPubliee,
+    relireVersionPubliee,
     dateDuRendu,
     dateLimiteDuChapitre,
     initQuestion,
