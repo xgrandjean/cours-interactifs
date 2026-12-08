@@ -162,8 +162,8 @@ archivées de ce rang ou au-delà sont effacées. Une correction déjà publiée
 comme la pénalité d'un cours non lu, avec son explication dans l'appréciation : c'est là, et
 seulement là, qu'il compte. Vous pouvez le modifier.</p>
 
-<h4>🖨️ Feuille de consignes (mode Consigne)</h4>
-<p>Le bouton <strong>« 🖨️ Feuille de consignes »</strong> de la carte imprime, par apprenant,
+<h4>🖨️ Imprimer fiches apprenants (mode Consigne)</h4>
+<p>Le bouton <strong>« 🖨️ Imprimer fiches apprenants »</strong> de la carte imprime, par apprenant,
 les énoncés, la place pour écrire et un QRCode par question, à scanner depuis
 « ✍️ Correction en salle ». Chaque QRCode ne vaut que pour son apprenant, dont le nom est écrit
 en vertical à côté : on sait à qui est une feuille ramassée, et on dissuade les échanges.</p>

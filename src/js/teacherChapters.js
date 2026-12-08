@@ -261,10 +261,12 @@ class TeacherChapters {
                              ailleurs que dans l'application. Le bouton reste visible même hors
                              HTTPS — le module explique alors pourquoi il ne peut pas imprimer,
                              plutôt que de disparaître sans dire pourquoi. */}
-                        <button class="carte-btn-secondaire"
-                                title="Imprimer les énoncés et un QRCode par question, pour chaque apprenant"
+                        ${'' /* Un vrai bouton, à la largeur de la carte : c'est LE geste du mode
+                             consigne (07/12/2026, le petit bouton secondaire passait inaperçu). */}
+                        <button class="carte-btn-imprimer"
+                                title="Imprimer, pour chaque apprenant, les énoncés, la place pour répondre et un QRCode par question"
                                 onclick="dashboard.modules.chapters.imprimerConsignes('${chapter.id}')">
-                            🖨️ Feuille de consignes
+                            🖨️ Imprimer fiches apprenants
                         </button>` : ''}
                     </div>
 

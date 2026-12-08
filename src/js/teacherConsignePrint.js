@@ -12,37 +12,19 @@
  * La feuille est donc NOMINATIVE : le QRCode porte l'empreinte de l'apprenant, il ne peut
  * pas servir pour un autre. Un jeu de pages par apprenant, une page de garde par jeu.
  *
- * LE NOM À CÔTÉ DE CHAQUE QRCODE
- * ------------------------------
- * Le nom est rappelé en vertical à gauche de CHAQUE QRCode, et pas seulement sur la page de
- * garde. La hauteur du QRCode offre la place, et ce rappel sert trois fois :
+ * Ce fichier tient la boîte de choix, l'amorçage des copies et l'impression par iframe. La
+ * feuille elle-même — garde, questions, QRCodes, nom en vertical, calage des images, pages
+ * numérotées par apprenant — est construite par core/feuillesConsigne.js, que XEdu partage
+ * (07/12/2026).
  *
- *   1. au récolement : le formateur qui ramasse ou reprend une feuille voit à qui elle est
- *      sans avoir à remonter à la première page ni à déchiffrer une écriture manuscrite ;
- *   2. à la dissuasion : deux apprenants ne peuvent plus échanger discrètement leurs
- *      feuilles, le nom est répété à chaque question ;
- *   3. au message : la feuille se lit d'un coup d'œil comme personnelle, ce que le seul
- *      QRCode — illisible à l'œil — ne dit pas.
- *
- * Écrit en vertical descendant (writing-mode: vertical-lr), la convention des dos de
- * livres en français, et non en travers de la page où il volerait de la place à l'énoncé.
- *
- * PAS DE NUMÉROTATION DES PAGES — ET POURQUOI
- * -------------------------------------------
- * Chaque question porte son rang ET le total (« 2 sur 12 »). Avec le nom à côté de chaque
- * QRCode, toute feuille détachée de la liasse reste donc identifiable, et il se voit qu'une
- * feuille manque. C'est du HTML ordinaire : aucune dépendance.
- *
- * Un vrai pied de page « feuille X sur Y » a été écarté après mesure, pour deux raisons :
- *   - il exige les boîtes de marge de @page. Chromium les honore bien — vérifié en
- *     imprimant en PDF : counter(pages) se résout au vrai total — mais Firefox ne les
- *     implémente pas, et le pied disparaîtrait alors en silence ;
- *   - counter(page)/counter(pages) comptent les pages du DOCUMENT. Sur une impression de
- *     classe, on lirait « feuille 7 sur 36 » et non « feuille 1 sur 3 ». Remettre le
- *     compteur à zéro par apprenant ne marche pas : `counter-reset: page` est ignoré
- *     (mesuré aussi), et il n'existe aucun compteur « pages de cette section ».
- * Imprimer un seul apprenant à la fois redonne une numérotation juste, si le besoin
- * revient un jour.
+ * LES QUESTIONS DE CHAQUE APPRENANT
+ * ---------------------------------
+ * Chaque jeu porte les questions de LA COPIE de l'apprenant : sa version du chapitre (une
+ * copie commencée vit avec elle, décision du 04/12/2026), réduite à son tirage s'il en a un
+ * (une copie commencée dans un mode qui tire). Avant le 07/12/2026, la feuille imprimait les
+ * questions publiées : un chapitre republié après le début des copies donnait sur papier des
+ * questions que la copie n'attendait pas. Une version introuvable (base injoignable) arrête
+ * l'impression plutôt que d'imprimer la version publiée en silence.
  *
  * CE QUI EST ÉCRIT EN BASE, ET POURQUOI
  * -------------------------------------
@@ -60,7 +42,8 @@
  * ouvrir le suivi, et c'est un geste explicite du formateur, pas un effet de bord.
  * L'entrée est créée par `ProgressManager.initChapter()`, la même fonction qu'au premier
  * démarrage d'un apprenant — donc avec `frozenAt` ET `frozenChapterMode` posés ensemble
- * (les séparer éteindrait tous les drapeaux de mode, cf. getExamContext.js).
+ * (les séparer éteindrait tous les drapeaux de mode, cf. getExamContext.js), le tirage
+ * (`questionsTirees`) et la version (`versionChapitre`) : la feuille suit cette copie.
  *
  * LES QRCODES SONT OPTIONNELS
  * ---------------------------
@@ -94,6 +77,9 @@
 (function () {
     'use strict';
 
+    const F = () => window.FeuillesConsigne;
+    const echapper = (t) => F().echapper(t);
+
     const TeacherConsignePrint = {
 
         dashboard: null,
@@ -108,6 +94,10 @@
             this.dashboard = dashboard;
             this.chapterId = chapterId;
 
+            if (!window.FeuillesConsigne) {
+                alert("Le module de la feuille (core/feuillesConsigne.js) n'est pas chargé : rechargez la page.");
+                return;
+            }
             const chapitre = this._chapitre();
             if (!chapitre) {
                 alert('Chapitre introuvable.');
@@ -150,7 +140,7 @@
                 <div class="modal-overlay" id="consigne-print-modal">
                     <div class="modal-content" style="max-width: 560px;">
                         <div class="modal-header">
-                            <h3>🖨️ Feuille de consignes — ${this._echapper(chapitre.title)}</h3>
+                            <h3>🖨️ Imprimer fiches apprenants — ${echapper(chapitre.title)}</h3>
                             <button class="close-btn" id="consigne-print-close">&times;</button>
                         </div>
                         <div class="modal-body">${corps}</div>
@@ -167,7 +157,7 @@
                 const classe = selClasse.value;
                 const retenus = classe === 'all' ? apprenants : apprenants.filter(a => a.class === classe);
                 selApprenant.innerHTML = `<option value="all">— Tous les apprenants (${retenus.length}) —</option>`
-                    + retenus.map(a => `<option value="${this._echapper(a.id)}">${this._echapper(a.name)}</option>`).join('');
+                    + retenus.map(a => `<option value="${echapper(a.id)}">${echapper(a.name)}</option>`).join('');
             };
             majApprenants();
             selClasse.addEventListener('change', majApprenants);
@@ -199,7 +189,7 @@
                     <label for="consigne-print-classe">Classe</label>
                     <select id="consigne-print-classe" style="width:100%; padding:0.4rem;">
                         <option value="all">Toutes</option>
-                        ${classes.map(c => `<option value="${this._echapper(c)}">${this._echapper(c)}</option>`).join('')}
+                        ${classes.map(c => `<option value="${echapper(c)}">${echapper(c)}</option>`).join('')}
                     </select>
                 </div>
                 <div class="form-group" style="margin-top:0.75rem;">
@@ -229,7 +219,8 @@
                 </div>` : ''}
                 <p style="margin-top:1rem; font-size:0.9em; color:#555;">
                     Un jeu de pages par apprenant : en-tête nominatif, énoncés, barème et place
-                    pour écrire.
+                    pour écrire. Chaque apprenant reçoit les questions de SA copie : la version du
+                    chapitre qu'elle suit, s'il a été republié depuis.
                 </p>
                 <p style="margin-top:0.5rem; font-size:0.9em; background:#f6f1e7; border-left:4px solid #d9c9a3; color:#7a5c1e; padding:0.5rem 0.75rem;">
                     ℹ️ Imprimer ouvre aussi le <strong>suivi de correction</strong> des apprenants
@@ -265,30 +256,41 @@
         // ====================================================================
 
         /**
-         * Crée l'entrée de progression manquante, avec la même fonction qu'au premier
-         * démarrage d'un apprenant : on ne fabrique pas une structure à la main, elle
-         * dériverait de celle que produit l'application.
+         * La copie de l'apprenant sur ce chapitre ; créée si elle manque, avec la même fonction
+         * qu'au premier démarrage d'un apprenant (tirage et version compris) : on ne fabrique
+         * pas une structure à la main, elle dériverait de celle que produit l'application.
          *
-         * @returns {boolean} true si une entrée a été créée (donc s'il faut sauvegarder)
+         * @returns {{entree: object, amorcee: boolean}}
          */
         async _amorcerSuivi(apprenant, chapitre) {
             const progress = await this.dashboard.getStudentProgress(apprenant.id);
             if (!progress.chapters) progress.chapters = {};
-            if (progress.chapters[this.chapterId]) return false;
+            const existante = progress.chapters[this.chapterId];
+            if (existante) return { entree: existante, amorcee: false };
 
-            progress.chapters[this.chapterId] = ProgressManager.initChapter(chapitre, apprenant.id);
-
-            const slug = window.currentParcoursSlug;
-            const cle = slug
-                ? `${slug}:${apprenant.id}:student_${apprenant.id}_progress`
-                : `student_${apprenant.id}_progress`;
-            await storage.set(cle, progress);
+            const entree = ProgressManager.initChapter(chapitre, apprenant.id);
+            progress.chapters[this.chapterId] = entree;
+            await storage.set(F().cleProgression(window.currentParcoursSlug, apprenant.id), progress);
             console.log(`[TeacherConsignePrint] suivi amorcé pour ${apprenant.id} sur le chapitre ${this.chapterId}`);
-            return true;
+            return { entree, amorcee: true };
+        },
+
+        /**
+         * Le chapitre tel que la copie le voit (SA version) et ses questions (son tirage).
+         * null si sa version est introuvable : on n'imprime pas la version publiée à sa place.
+         */
+        async _chapitreDeLaCopie(chapitre, entree) {
+            let config = chapitre;
+            if (window.VersionsChapitres) {
+                const lu = await VersionsChapitres.pourLaCopie(chapitre, entree);
+                if (lu.introuvable) return null;
+                config = lu.config;
+            }
+            return { config, questions: F().ordonner(ProgressManager.questionsDuChapitre(chapitre, entree)) };
         },
 
         // ====================================================================
-        // CONSTRUCTION DE LA FEUILLE
+        // CONSTRUCTION ET IMPRESSION
         // ====================================================================
 
         /**
@@ -308,13 +310,14 @@
                         + "Décochez « Imprimer les QRCodes » pour sortir la feuille d'énoncés malgré tout.");
                     return;
                 }
-
-                const questions = (chapitre.questions || []).slice().sort((a, b) => (a._order ?? 0) - (b._order ?? 0));
-                if (!questions.length) {
+                if (!(chapitre.questions || []).length) {
                     alert('Ce chapitre ne contient aucune question : rien à imprimer.');
                     return;
                 }
-                this._images = await this._imagesDesQuestions(chapitre, questions);
+
+                // Une question d'une même version n'est préparée qu'une fois pour tous les jeux.
+                const images = new Map();
+                const charger = (e) => (window.ImagesQuestions ? ImagesQuestions.charger(e) : Promise.resolve(null));
 
                 // Une empreinte par apprenant, donc une boucle d'await : le calcul est
                 // asynchrone, et rien ici ne peut être calculé d'avance. Sans QRCode, on
@@ -335,11 +338,22 @@
                     // L'amorçage du suivi a lieu dans les DEUX cas : sans QRCode, le formateur
                     // corrigera depuis le modal ou depuis XSpro, qui ont tout autant besoin de
                     // l'entrée de progression pour montrer la copie.
-                    if (await this._amorcerSuivi(apprenant, chapitre)) amorces++;
-                    jeux.push(this._pageApprenant(chapitre, questions, apprenant, slug, empreinte));
+                    const { entree, amorcee } = await this._amorcerSuivi(apprenant, chapitre);
+                    if (amorcee) amorces++;
+
+                    const copie = await this._chapitreDeLaCopie(chapitre, entree);
+                    if (!copie) {
+                        alert(`La version du chapitre que suit la copie de ${apprenant.name} est introuvable (base injoignable ?) : impression annulée.\n\n`
+                            + "Imprimer la version publiée à sa place donnerait des questions que sa copie n'attend pas. Réessayez plus tard.");
+                        return;
+                    }
+                    await F().preparerImages(copie.config, copie.questions, charger, images);
+                    jeux.push(F().construireJeu({
+                        chapitre, questions: copie.questions, apprenant, slug, empreinte, place: this.place, images,
+                    }));
                 }
 
-                this._lancerImpression(this._document(chapitre, jeux.join('')));
+                this._lancerImpression(F().construireDocument(chapitre.title, jeux.join('')));
                 this.fermer();
 
                 // Les vues qui listent les copies doivent voir les entrées qu'on vient de créer.
@@ -354,281 +368,35 @@
             }
         },
 
-        /** Un jeu de pages pour un apprenant : garde nominative puis les questions. */
-        _pageApprenant(chapitre, questions, apprenant, slug, empreinte) {
-            const total = questions.reduce((somme, q) => somme + (Number(q.points) || 0), 0);
-            const aujourdhui = new Date().toLocaleDateString('fr-FR');
-
-            const garde = `
-                <header class="garde">
-                    <div class="garde-titre">
-                        <h1>${this._echapper(chapitre.title)}</h1>
-                        <p class="garde-mode">📋 Consigne — à compléter sur cette feuille</p>
-                    </div>
-                    <table class="garde-identite">
-                        <tr><th>Nom</th><td>${this._echapper(apprenant.name)}</td></tr>
-                        <tr><th>Classe</th><td>${this._echapper(apprenant.class || '—')}</td></tr>
-                        <tr><th>Date</th><td>${this._echapper(aujourdhui)}</td></tr>
-                        <tr><th>Barème</th><td>${questions.length} question(s) — ${total} point(s)</td></tr>
-                    </table>
-                    <p class="garde-note">${empreinte
-                        ? `Cette feuille vous est personnelle : les QRCodes portent votre identité et
-                           ne valent pour personne d'autre. Ne les recouvrez pas en écrivant.`
-                        : `Cette feuille vous est personnelle. Répondez dans les espaces prévus, et
-                           n'oubliez pas de vérifier votre nom en tête de page.`}
-                    </p>
-                </header>`;
-
-            const corps = questions
-                .map((q, i) => this._blocQuestion(q, i + 1, questions.length, slug, chapitre.id, empreinte, apprenant))
-                .join('');
-
-            // `saut-jeu` force la page suivante pour l'apprenant d'après ; le dernier n'en a pas
-            // besoin, mais une page blanche finale est moins grave qu'un jeu à cheval sur deux.
-            return `<section class="jeu">${garde}${corps}</section>`;
-        },
-
-        /**
-         * @param {string|null} empreinte  null quand la case « Imprimer les QRCodes » est
-         *   décochée : le bloc du QRCode — et donc le nom qui lui est accolé — disparaît
-         *   entièrement, et le titre de la question reprend toute la largeur.
-         */
-        _blocQuestion(q, numero, total, slug, chapitreId, empreinte, apprenant) {
-            const points = Number(q.points) || 0;
-            const enonce = q.questionTextHtml || (q.questionText ? `<p>${this._echapper(q.questionText)}</p>` : '');
-
-            // Les propositions sont imprimées avec une case à cocher : sur papier, c'est ce qui
-            // rend un QCM répondable. Elles ne sont PAS mélangées — l'ordre aléatoire est
-            // réservé aux modes Examen/Blind/Millionnaire et n'a pas de sens sur une feuille.
-            const propositions = Array.isArray(q.options) && q.options.length
-                ? `<ol class="propositions">${q.options.map(o => `<li><span class="case"></span>${this._echapper(o)}</li>`).join('')}</ol>`
-                : '';
-
-            // Les images de l'énoncé, préparées par _imagesDesQuestions (source résolue, légende dessous).
-            const image = (this._images && this._images.get(q.id)) || '';
-
-            // Hauteur de la zone de réponse selon le type et la « Place pour répondre » choisie
-            // (core/placeReponse.js, règle partagée avec chapterImpression.js) : une question
-            // ouverte a besoin de place, un QCM presque pas puisqu'on coche au-dessus.
-            const lignes = window.PlaceReponse
-                ? PlaceReponse.lignes(this.place, q.type)
-                : (q.type === 'ouverte' ? 8 : (q.type === 'courte' ? 2 : 1));
-            const zone = lignes
-                ? `<div class="reponse lignes-${lignes}">${'<span class="ligne"></span>'.repeat(lignes)}</div>`
-                : '';
-
-            // Le nom accolé n'a de sens qu'à côté du QRCode : sans QRCode, il disparaît avec
-            // lui. La page de garde porte toujours le nom, elle.
-            const blocQR = empreinte ? (() => {
-                const charge = QRCharge.construire(slug, empreinte, chapitreId, q.id);
-                return `<div class="qr-bloc">
-                            ${this._nomVertical(apprenant?.name)}
-                            <div class="qr" title="${this._echapper(charge)}">${this._svg(charge)}</div>
-                        </div>`;
-            })() : '';
-
-            return `
-                <article class="question">
-                    <div class="question-tete">
-                        ${'' /* « 2 sur 12 » plutôt qu'un simple « 2. » : le rang ET le total
-                             figurent ainsi sur chaque feuille, quelle que soit la page où la
-                             question tombe. C'est ce qui permet de voir qu'une feuille manque
-                             sans numéroter les pages — impossible à faire sans dépendre des
-                             compteurs @page, que seul Chromium honore (mesuré) et qui compteraient
-                             de toute façon les pages du DOCUMENT, pas celles de l'apprenant. */}
-                        <h2><span class="rang">${numero} sur ${total}</span> — ${this._echapper(q.title || `Question ${numero}`)}
-                            <span class="bareme">${points} pt${points > 1 ? 's' : ''}</span></h2>
-                        ${'' /* Le nom borde le QRCode sur toute sa hauteur : voir l'en-tête du
-                             fichier pour le pourquoi (récolement, dissuasion, feuille
-                             personnelle). `aria-hidden` parce que c'est un rappel visuel
-                             répété douze fois — la page de garde le dit déjà une fois. */}
-                        ${blocQR}
-                    </div>
-                    <div class="enonce">${enonce}${image}</div>
-                    ${propositions}
-                    ${zone}
-                </article>`;
-        },
-
-        /**
-         * Le nom en colonnes verticales, UNE PAR MOT.
-         *
-         * Laisser le navigateur découper tout seul donnait « VANDERMEERSC | H » : la coupure
-         * tombait au milieu du nom de famille, c'est-à-dire précisément sur ce qui sert au
-         * récolement. Une colonne par mot supprime le cas, et l'ordre des colonnes devient
-         * explicite au lieu de dépendre du sens d'empilement du writing-mode.
-         *
-         * Un mot seul plus long que la hauteur du QRCode reste possible (un nom composé sans
-         * espace) : le CSS le tronque alors avec des points de suspension. On ne tronque pas
-         * ici, en JavaScript, parce qu'il faudrait deviner une largeur de glyphes — le
-         * navigateur, lui, la connaît.
-         */
-        _nomVertical(nom) {
-            const mots = String(nom || '').trim().split(/\s+/).filter(Boolean);
-            if (!mots.length) return '';
-            const colonnes = mots.map(m => `<span>${this._echapper(m)}</span>`).join('');
-            return `<div class="qr-nom" aria-hidden="true">${colonnes}</div>`;
-        },
-
-        /**
-         * Les images de chaque question, prêtes à imprimer : Map id → HTML. Depuis le lot 2 des images
-         * (04/12/2026), cours.json ne porte que leurs empreintes ; on reprend les balises de la question
-         * publiée (items[]._html : ordre, légendes) et on leur donne leur source (core/imagesQuestions.js),
-         * le document imprimé n'ayant pas le résolveur. Les images publiées : la feuille sert à de
-         * nouvelles copies. Une image introuvable n'est pas imprimée.
-         */
-        async _imagesDesQuestions(chapitre, questions) {
-            const resultat = new Map();
-            if (!window.ImagesQuestions || typeof DOMParser !== 'function') return resultat;
-            const items = new Map((chapitre.items || []).filter(it => it && it.id).map(it => [it.id, it]));
-            for (const q of questions) {
-                if (!Array.isArray(q.images) || !q.images.length) continue;
-                const item = items.get(q.id);
-                const doc = new DOMParser().parseFromString(item && item._html ? item._html : '', 'text/html');
-                const blocs = [];
-                for (const img of doc.querySelectorAll('img[data-image]')) {
-                    const uri = await window.ImagesQuestions.charger(img.getAttribute('data-image'));
-                    if (!uri) continue;
-                    const legende = img.getAttribute('alt') || '';
-                    blocs.push(`<p class="image-enonce"><img src="${this._echapper(uri)}" alt="${this._echapper(legende)}">`
-                        + (legende ? `<br><small>${this._echapper(legende)}</small>` : '') + '</p>');
-                }
-                if (blocs.length) resultat.set(q.id, blocs.join(''));
-            }
-            return resultat;
-        },
-
-        /**
-         * SVG du QRCode. Mêmes réglages que qrQuestion.js (version automatique, correction
-         * d'erreur M) : c'est le même lecteur qui les scannera. `scalable` laisse la taille
-         * au CSS, ce qui permet d'imprimer plus gros que la vignette de l'écran.
-         */
-        _svg(charge) {
-            const qr = window.qrcode(0, 'M');
-            qr.addData(charge);
-            qr.make();
-            return qr.createSvgTag({ cellSize: 3, margin: 1, scalable: true });
-        },
-
-        // ====================================================================
-        // DOCUMENT ET IMPRESSION
-        // ====================================================================
-
-        _document(chapitre, contenu) {
-            return `<!DOCTYPE html>
-<html lang="fr"><head><meta charset="utf-8">
-<title>Feuille de consignes — ${this._echapper(chapitre.title)}</title>
-<style>
-    /* Feuille de travail : lisible à l'écran pour la relecture, calibrée pour l'A4 à
-       l'impression. Aucune dépendance externe — le document est autonome. */
-    * { box-sizing: border-box; }
-    body { font: 12pt/1.45 Georgia, 'Times New Roman', serif; margin: 0; color: #111; background: #fff; }
-    .jeu { padding: 14mm 14mm 10mm; }
-    .jeu + .jeu { border-top: 2px dashed #bbb; }
-
-    .garde { border: 1.5pt solid #111; padding: 6mm; margin-bottom: 8mm; }
-    .garde-titre h1 { font-size: 17pt; margin: 0 0 1mm; }
-    .garde-mode { margin: 0 0 4mm; font-size: 10.5pt; color: #6b5117; font-weight: bold; }
-    .garde-identite { width: 100%; border-collapse: collapse; font-size: 11pt; }
-    .garde-identite th { text-align: left; width: 26mm; padding: 1.4mm 0; font-weight: bold; }
-    .garde-identite td { border-bottom: 0.6pt solid #999; padding: 1.4mm 0; }
-    .garde-note { margin: 4mm 0 0; font-size: 9pt; color: #444; font-style: italic; }
-
-    .question { margin: 0 0 7mm; page-break-inside: avoid; break-inside: avoid; }
-    .question-tete { display: flex; align-items: flex-start; gap: 4mm; }
-    .question-tete h2 { flex: 1; font-size: 12.5pt; margin: 0 0 2mm; }
-    .bareme { font-weight: normal; font-size: 10pt; color: #555; white-space: nowrap; }
-    /* Le rang tient la place du « 2. » d'avant : même poids visuel, mais il porte aussi le
-       total, donc chaque feuille dit combien de questions compte le devoir. */
-    .rang { white-space: nowrap; }
-    .qr-bloc { display: flex; align-items: flex-start; gap: 1.2mm; flex: 0 0 auto; }
-    .qr { width: 22mm; height: 22mm; flex: 0 0 22mm; }
-    .qr svg { width: 100%; height: 100%; display: block; }
-
-    /* Nom en vertical descendant, calé sur la hauteur du QRCode : c'est cette hauteur qui
-       fait la place, et le rappel ne prend donc rien à l'énoncé.
-
-       Un mot par colonne (les span, voir _nomVertical) : le retour à la ligne automatique
-       coupait le nom de famille en deux — « VANDERMEERSC | H » — pile sur ce qui sert au
-       récolement.
-
-       Les colonnes sont posées par un flex en ligne plutôt que par l'empilement de blocs
-       du writing-mode. Ce dernier donnait déjà le bon ordre (prénom à gauche), mais il
-       dépendait d'une propriété d'écriture pour un résultat purement géométrique : avec le
-       flex, l'ordre à l'écran est celui du DOM, et se lit dans le code.
-
-       La police est calée pour qu'un nom de famille ordinaire tienne sur les 22 mm. Reste
-       le cas d'un mot seul démesuré (un nom composé écrit sans espace) : on le TRONQUE
-       avec des points de suspension au lieu de le couper, parce qu'un « VANDERMEERSC | H »
-       sur deux colonnes se lit plus mal qu'un « VANDERMEERS… » sur une. Le rappel n'a pas
-       à être exhaustif — la page de garde porte le nom complet — il doit être
-       reconnaissable d'un coup d'œil. */
-    .qr-nom {
-        display: flex;
-        flex-direction: row;
-        align-items: flex-start;
-        gap: 0.3mm;
-        height: 22mm;
-        font-family: Arial, Helvetica, sans-serif;
-        font-size: 6pt;
-        font-weight: bold;
-        letter-spacing: 0.1pt;
-        line-height: 1.25;
-        text-transform: uppercase;
-        color: #333;
-    }
-    .qr-nom span {
-        writing-mode: vertical-lr;
-        height: 22mm;
-        white-space: nowrap;
-        overflow: hidden;
-        text-overflow: ellipsis;
-    }
-
-    .enonce { font-size: 11.5pt; }
-    .enonce p { margin: 0 0 2mm; }
-    .image-enonce img { max-width: 100%; }
-
-    .propositions { margin: 2mm 0 3mm; padding-left: 0; list-style: none; }
-    .propositions li { margin: 0 0 1.6mm; font-size: 11pt; }
-    .case { display: inline-block; width: 3.6mm; height: 3.6mm; border: 0.8pt solid #111; margin-right: 2.5mm; vertical-align: -0.4mm; }
-
-    .reponse { margin-top: 2mm; }
-    .ligne { display: block; border-bottom: 0.6pt solid #aaa; height: 7.5mm; }
-
-    @media print {
-        /* Un jeu de pages par apprenant : la feuille du suivant commence toujours en haut
-           d'une page neuve, sinon deux noms se retrouvent sur la même feuille. */
-        .jeu { page-break-after: always; break-after: page; padding: 0; border-top: none; }
-        .jeu:last-child { page-break-after: auto; break-after: auto; }
-        @page { size: A4; margin: 14mm; }
-    }
-</style></head><body>${contenu}</body></html>`;
-        },
-
         /**
          * Iframe cachée plutôt qu'une fenêtre : aucun bloqueur de popup à contourner, et le
          * même chemin fonctionne sous Electron. L'iframe est retirée après l'impression —
          * mais pas tout de suite : la fermer pendant que le dialogue est ouvert annulerait
          * l'impression dans certains navigateurs.
+         *
+         * Elle est hors de l'écran mais garde une vraie taille : la mise en page y mesure les
+         * questions avant l'impression (une iframe de 0 × 0 ne laissait rien mesurer).
          */
         _lancerImpression(html) {
             document.getElementById('consigne-print-frame')?.remove();
+            const PAGE = F().PAGE;
 
             const cadre = document.createElement('iframe');
             cadre.id = 'consigne-print-frame';
             cadre.setAttribute('aria-hidden', 'true');
-            cadre.style.cssText = 'position:fixed; right:0; bottom:0; width:0; height:0; border:0;';
+            cadre.setAttribute('tabindex', '-1');
+            cadre.style.cssText = `position:fixed; left:-${PAGE.largeurMm + 40}mm; top:0; width:${PAGE.largeurMm + 10}mm;`
+                + ` height:${PAGE.hauteurMm}mm; border:0; pointer-events:none;`;
             document.body.appendChild(cadre);
 
-            cadre.onload = () => {
+            cadre.onload = async () => {
                 try {
-                    cadre.contentWindow.focus();
-                    cadre.contentWindow.print();
+                    const bilan = await F().mettreEnPage(cadre.contentDocument);
+                    console.log('[TeacherConsignePrint] calage :', JSON.stringify(bilan));
                 } catch (e) {
-                    console.warn('[TeacherConsignePrint] print() a échoué :', e);
-                    alert("Le dialogue d'impression n'a pas pu s'ouvrir. Réessayez, ou utilisez l'impression du navigateur.");
+                    console.warn('[TeacherConsignePrint] calage des questions impossible, feuille imprimée telle quelle :', e);
                 }
+                this._imprimerCadre(cadre);
             };
 
             const doc = cadre.contentWindow.document;
@@ -637,13 +405,15 @@
             doc.close();
         },
 
-        // Sert dans le texte ET dans les attributs (value, title, alt) : les guillemets doivent
-        // donc l'être aussi — innerHTML ne les échappe pas, et une légende « "blanc" » coupait
-        // l'attribut alt de son image (constaté le 04/12/2026).
-        _echapper(texte) {
-            const div = document.createElement('div');
-            div.textContent = String(texte ?? '');
-            return div.innerHTML.replace(/"/g, '&quot;').replace(/'/g, '&#39;');
+        /** Le dialogue d'impression, à part : un banc d'essai lit la feuille calée sans imprimer. */
+        _imprimerCadre(cadre) {
+            try {
+                cadre.contentWindow.focus();
+                cadre.contentWindow.print();
+            } catch (e) {
+                console.warn('[TeacherConsignePrint] print() a échoué :', e);
+                alert("Le dialogue d'impression n'a pas pu s'ouvrir. Réessayez, ou utilisez l'impression du navigateur.");
+            }
         }
     };
 

@@ -333,18 +333,28 @@
 .interrupteur:checked::after { transform: translateX(0.9rem); }
 .interrupteur:focus-visible { outline: 2px solid #2563eb; outline-offset: 2px; }
 
-.carte-btn-secondaire {
-    align-self: flex-start;
-    padding: 0.4rem 0.8rem;
-    border: 1px solid #d6eaf8;
-    border-radius: 6px;
-    background: #f7fbfe;
-    color: #1b4f72;
-    font-weight: 600;
+/* 🖨️ Imprimer fiches apprenants (mode consigne) : le geste principal de la carte, donc un bouton
+   plein à la largeur de la carte, et non plus un petit bouton secondaire qu'on ne voyait pas. */
+.carte-btn-imprimer {
+    align-self: stretch;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.5rem;
+    margin-top: 0.3rem;
+    padding: 0.7rem 1rem;
+    border: none;
+    border-radius: 8px;
+    background: linear-gradient(to bottom, #3e9bf4 0%, #0469de 100%);
+    color: #fff;
+    font-size: 1rem;
+    font-weight: 700;
     cursor: pointer;
+    box-shadow: 0 2px 6px rgba(4, 105, 222, 0.25);
 }
 
-.carte-btn-secondaire:hover { background: #d6eaf8; }
+.carte-btn-imprimer:hover { background: linear-gradient(to bottom, #2f8de8 0%, #035bc0 100%); }
+.carte-btn-imprimer:focus-visible { outline: 3px solid #a9cdf7; outline-offset: 2px; }
 
 .control-status {
     padding: 4px 8px;

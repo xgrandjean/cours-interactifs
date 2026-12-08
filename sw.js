@@ -67,6 +67,7 @@ const COQUILLE_LEGERE = [
     'src/js/progressManager.js',
     'src/js/vendor/marked.umd.js',
     'src/js/core/reponseFormatee.js',
+    'src/js/core/signesCombines.js',
     'src/js/atelier/suiviAtelier.js',
     'src/html/copiesPapier.html',
     'src/js/atelier/copiesPapier.js',
