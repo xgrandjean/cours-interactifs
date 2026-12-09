@@ -2,7 +2,7 @@
      La seconde entrée de l'appli du téléphone, à côté de « Correction en salle » (suiviAtelier.html) : on
      photographie les copies papier, elles partent au serveur XEdu rangées par parcours, et le fichier XEdu qui a ce
      parcours les fait entrer dans « Copies à corriger ». Voir, dans XSpro, docs/etude-xedu-web-independant.md
-     (§ 10 bis, lot 4) et xedu/README.md. -->
+     (§ 10 bis, lot 4) et xedu/README.md. Une copie = un envoi (09/12/2026) : ses pages partent ensemble. -->
 <!DOCTYPE html>
 <html lang="fr">
 <head>
@@ -25,6 +25,7 @@
     <script src="../../src/js/storage.js"></script>
     <script src="../../src/js/core/signesCombines.js"></script>
     <script src="../../src/js/qrCharge.js"></script>
+    <script src="../../src/js/atelier/sessionAgent.js"></script>
     <script src="../../src/js/atelier/copiesPapier.js"></script>
     <style>
         body { background: #eef4f8; margin: 0; padding: 0; }
@@ -37,7 +38,15 @@
         .cp-carte { background: white; border-radius: 10px; padding: 1rem; box-shadow: 0 2px 6px rgba(0,0,0,0.08); margin-bottom: 0.75rem; }
         .cp-carte h2 { font-size: 1rem; margin: 0 0 0.75rem 0; color: #1b4f72; }
         .cp-label { display: block; font-size: 0.85rem; font-weight: 600; color: #34495e; margin: 0.5rem 0 0.3rem 0; }
-        .cp-aide { font-size: 0.8rem; color: #5d6d7e; margin: 0.3rem 0 0 0; }
+        /* Une explication reste sous un « i », ouverte d'un toucher (09/12/2026, demande de l'utilisateur). */
+        .cp-entete { display: flex; align-items: center; gap: 0.4rem; margin: 0.5rem 0 0.3rem 0; }
+        .cp-entete .cp-label { margin: 0; }
+        .cp-carte h2.cp-entete { margin: 0 0 0.75rem 0; }
+        .cp-info { flex: none; width: 1.5rem; height: 1.5rem; padding: 0; border: 1px solid #8ea3b5; border-radius: 50%;
+                   background: white; color: #5d6d7e; font: italic 700 0.85rem Georgia, serif; cursor: pointer; }
+        .cp-info[aria-expanded="true"] { background: #1b4f72; border-color: #1b4f72; color: white; }
+        .cp-aide { font-size: 0.8rem; color: #5d6d7e; margin: 0 0 0.5rem 0; background: #f4f8fb; border-radius: 6px;
+                   padding: 0.45rem 0.6rem; }
         select, .cp-bouton { width: 100%; box-sizing: border-box; font-size: 1rem; padding: 0.7rem; border-radius: 8px; }
         select { border: 1px solid #bcc9d4; background: white; }
         .cp-bouton { background: #1b4f72; color: white; border: none; font-weight: 700; cursor: pointer; margin-top: 0.75rem; }
@@ -48,6 +57,20 @@
         .cp-liste li:last-child { border-bottom: none; }
         .cp-etat { white-space: nowrap; font-weight: 600; font-size: 0.8rem; }
         .cp-etat.file { color: #b9770e; } .cp-etat.envoyee { color: #2471a3; } .cp-etat.relevee { color: #1e8449; } .cp-etat.erreur { color: #c0392b; }
+        /* La copie en cours : une vignette par page, p1, p2…, ← → pour l'ordre, × pour la retirer (09/12/2026). */
+        .cp-pages { display: flex; flex-wrap: wrap; gap: 0.5rem; }
+        .cp-vignette { position: relative; width: 84px; height: 112px; border-radius: 6px; overflow: hidden; background: #dfe7ee;
+                       border: 1px solid #bcc9d4; }
+        .cp-vignette img { width: 100%; height: 100%; object-fit: cover; display: block; }
+        .cp-pdf { display: flex; align-items: center; justify-content: center; height: 100%; font-weight: 700; color: #1b4f72; }
+        .cp-numero { position: absolute; top: 3px; left: 3px; background: rgba(27,79,114,0.85); color: white; font-size: 0.7rem;
+                     font-weight: 700; padding: 1px 5px; border-radius: 4px; }
+        .cp-vignette button { position: absolute; width: 26px; height: 26px; padding: 0; border: none; border-radius: 50%;
+                              background: rgba(255,255,255,0.9); color: #1b4f72; font-weight: 700; font-size: 0.9rem; cursor: pointer; }
+        .cp-vignette button:disabled { opacity: 0.3; }
+        .cp-avant { bottom: 3px; left: 3px; } .cp-apres { bottom: 3px; right: 3px; }
+        .cp-retirer { top: 3px; right: 3px; color: #c0392b !important; }
+        #cp-envoyer { background: #1e8449; }
         .cp-message { font-size: 0.85rem; margin: 0.5rem 0 0 0; }
         .cp-message.erreur { color: #c0392b; }
         [hidden] { display: none !important; }
@@ -63,22 +86,37 @@
         </div>
 
         <div class="cp-carte" id="cp-prendre" hidden>
-            <h2>Photographier des copies</h2>
-            <label class="cp-label" for="cp-parcours">Parcours, si la copie n'a pas de QRCode</label>
+            <h2>Photographier une copie</h2>
+            <div class="cp-entete">
+                <label class="cp-label" for="cp-parcours">Parcours, si aucune page n'a de QRCode lisible</label>
+                <button type="button" class="cp-info" aria-controls="cp-aide-parcours" aria-expanded="false" title="Explication">i</button>
+            </div>
+            <p class="cp-aide" id="cp-aide-parcours" hidden>Le QRCode imprimé sur la copie désigne lui-même son parcours ; sans
+                lui, la copie va dans le parcours choisi ici, et le bureau la rapprochera de l'apprenant.</p>
             <select id="cp-parcours"></select>
-            <p class="cp-aide">Le QRCode imprimé sur la copie désigne lui-même son parcours ; sans lui, la copie va dans le
-                parcours choisi ici, et le bureau la rapprochera de l'apprenant.</p>
             <input type="file" id="cp-fichiers" accept="image/*,application/pdf" capture="environment" multiple hidden>
-            <button type="button" class="cp-bouton" id="cp-photographier">📷 Photographier une copie</button>
-            <button type="button" class="cp-bouton" id="cp-choisir" style="background:#5d6d7e">🖼️ Choisir des photos ou un PDF</button>
+            <div id="cp-copie" hidden>
+                <div class="cp-entete">
+                    <span class="cp-label">Pages de cette copie</span>
+                    <button type="button" class="cp-info" aria-controls="cp-aide-pages" aria-expanded="false" title="Explication">i</button>
+                </div>
+                <p class="cp-aide" id="cp-aide-pages" hidden>Les pages de CETTE copie, dans l'ordre (← → pour les remettre en
+                    ordre). Il en manque ? Elles partiront dans un autre envoi. Une autre copie : un autre envoi.</p>
+                <div class="cp-pages" id="cp-pages"></div>
+                <button type="button" class="cp-bouton" id="cp-envoyer">📤 Envoyer cette copie</button>
+            </div>
+            <button type="button" class="cp-bouton" id="cp-photographier">📷 Photographier la première page</button>
+            <button type="button" class="cp-bouton" id="cp-choisir" style="background:#5d6d7e">🖼️ Ajouter des photos ou un PDF</button>
             <p class="cp-message" id="cp-message" hidden></p>
         </div>
 
         <div class="cp-carte" id="cp-suivi" hidden>
-            <h2>Envois</h2>
+            <h2 class="cp-entete">Envois
+                <button type="button" class="cp-info" aria-controls="cp-aide-envois" aria-expanded="false" title="Explication">i</button>
+            </h2>
+            <p class="cp-aide" id="cp-aide-envois" hidden>Les photos attendent ici sans réseau et partent d'elles-mêmes dès qu'il
+                revient. Une copie « relevée » est arrivée dans « Copies à corriger » ; elle est alors effacée du serveur.</p>
             <ul class="cp-liste" id="cp-liste"></ul>
-            <p class="cp-aide">Les photos attendent ici sans réseau et partent d'elles-mêmes dès qu'il revient. Une copie
-                « relevée » est arrivée dans « Copies à corriger » ; elle est alors effacée du serveur.</p>
         </div>
     </div>
 <script>

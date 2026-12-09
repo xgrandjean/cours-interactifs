@@ -1,12 +1,12 @@
 {
   "id": "suivi-atelier",
-  "name": "XEdu — Correction en salle et copies papier",
+  "name": "XEdu — Salles, correction en salle et copies papier",
   "short_name": "XEdu",
   "description": "XEdu au téléphone : corriger les questions des apprenants en circulant dans la salle (scan du QRCode, code de validation, ou liste) et photographier les copies papier.",
   "lang": "fr",
   "dir": "ltr",
 
-  "start_url": "../src/html/suiviAtelier.html",
+  "start_url": "../src/html/appli.html",
   "scope": "../",
 
   "display": "standalone",

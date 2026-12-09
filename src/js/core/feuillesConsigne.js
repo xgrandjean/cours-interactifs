@@ -154,7 +154,7 @@
                 <header class="garde">
                     <div class="garde-titre">
                         <h1>${echapper(chapitre.title)}</h1>
-                        <p class="garde-mode">📋 Consigne — à compléter sur cette feuille</p>
+                        <p class="garde-mode">📋 Copie papier — à compléter sur cette feuille</p>
                     </div>
                     <table class="garde-identite">
                         <tr><th>Nom</th><td>${echapper(apprenant.name)}</td></tr>

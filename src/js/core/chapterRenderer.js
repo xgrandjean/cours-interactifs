@@ -125,7 +125,7 @@ export class ChapterRenderer {
                 blind:        { icon: '🥽', label: 'Blind' },
                 millionnaire: { icon: '💰', label: 'Millionnaire' },
                 atelier:      { icon: '🧾', label: 'Atelier AR' },
-                consigne:     { icon: '📋', label: 'Consigne' },
+                consigne:     { icon: '📋', label: 'Copie papier' },
                 entrainement: { icon: '🔁', label: 'Entraînement' },
                 normal:       { icon: '📖', label: 'Découverte' },
             };

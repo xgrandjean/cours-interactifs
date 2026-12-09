@@ -145,7 +145,7 @@ class TeacherSubmissions {
         if (badge) {
             // Les consignes papier sont exclues du compteur : elles n'ont pas de rendu à
             // attendre, elles figureraient donc en permanence dans le badge et celui-ci ne
-            // signalerait plus rien. Elles se consultent par le filtre « 📋 Consignes (papier) ».
+            // signalerait plus rien. Elles se consultent par le filtre « 📋 Copies papier ».
             const aCorriger = this.submissions.filter(sub => !sub.isConsigneMode).length;
             badge.textContent = aCorriger;
             badge.style.display = aCorriger > 0 ? 'inline' : 'none';
@@ -164,7 +164,7 @@ class TeacherSubmissions {
             <div class="section-header">
                 <h2>📬 Rendus à Corriger</h2>
                 <p>${rendus.length} rendu(s) en attente de correction${consignes.length
-                    ? ` — et ${consignes.length} copie(s) papier, à voir dans le filtre « 📋 Consignes (papier) »`
+                    ? ` — et ${consignes.length} copie(s) papier, à voir dans le filtre « 📋 Copies papier »`
                     : ''}</p>
             </div>
 
@@ -181,7 +181,7 @@ class TeacherSubmissions {
                         <option value="late_submitted">En retard</option>
                         <option value="returned_for_revision">À revoir</option>
                         <option value="pending_review">En attente de correction</option>
-                        <option value="consigne">📋 Consignes (papier)</option>
+                        <option value="consigne">📋 Copies papier</option>
                     </select>
                 </div>
                 <div class="filter-group">
@@ -223,7 +223,7 @@ class TeacherSubmissions {
         const chapterFilter = document.getElementById('filter-chapter').value;
         const classFilter = document.getElementById('filter-class').value;
 
-        // « 📋 Consignes (papier) » n'est pas un statut de rendu mais un mode de chapitre :
+        // « 📋 Copies papier » n'est pas un statut de rendu mais un mode de chapitre :
         // c'est la seule entrée qui montre les copies papier, et toutes les autres les
         // excluent — sans quoi elles se mêleraient en permanence aux rendus du jour.
         const consigneOnly = statusFilter === 'consigne';
@@ -261,7 +261,7 @@ class TeacherSubmissions {
             grid.innerHTML = consigneOnly ? `
                 <div class="empty-submissions">
                     <p>📋 Aucune consigne papier</p>
-                    <small>Aucun chapitre en mode Consigne n'a encore été ouvert par un apprenant.</small>
+                    <small>Aucun chapitre en mode Copie papier n'a encore été ouvert par un apprenant.</small>
                 </div>
             ` : `
                 <div class="empty-submissions">
@@ -316,7 +316,7 @@ class TeacherSubmissions {
 
         let pastille;
         if (sub.isConsigneMode) {
-            pastille = { classe: 'badge-consigne', texte: '📋 Consigne',
+            pastille = { classe: 'badge-consigne', texte: '📋 Copie papier',
                 aide: 'Travail sur papier : rien n\'est rendu dans l\'application. La copie reste ici tant que sa correction n\'est pas publiée.' };
         } else if (renvoyee) {
             pastille = { classe: 'badge-returned', texte: '🔄 À revoir',

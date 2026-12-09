@@ -476,7 +476,7 @@ class CorrectionModal {
         if (!this.isConsigne()) return '';
         return `
             <div class="question-correction" style="background:#f6f1e7; border-left:4px solid #d9c9a3; color:#7a5c1e; margin-bottom:1rem;">
-                <strong>📋 Mode Consigne — réponses attendues sur papier.</strong><br>
+                <strong>📋 Copie papier — réponses attendues sur papier.</strong><br>
                 Les champs vides sont normaux : l'apprenant a répondu sur la feuille imprimée.
                 Les questions non relevées s'affichent « ⏳ À corriger » plutôt que 0 ; saisissez
                 les scores depuis la copie, puis cochez « Traité » ligne par ligne. La pénalité de

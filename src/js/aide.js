@@ -119,7 +119,7 @@ différemment d'une classe à l'autre, et se changer sans republier le parcours.
   <tr><td>🥽 Blind</td><td>Aucun retour. Au rendu, l'apprenant voit sa note sans savoir où il s'est trompé, puis valide ou recommence (voir plus bas).</td></tr>
   <tr><td>💰 Millionnaire</td><td>Une réponse fausse propose de recommencer (questions auto remises à zéro, manuelles conservées) ou de rendre. Pas de reprise : revenir sur le chapitre repart d'une tentative neuve, ce qu'un avertissement rappelle à l'apprenant à chaque ouverture. Chaque tentative peut coûter des points (voir plus bas).</td></tr>
   <tr><td>🧾 Atelier AR</td><td>Les questions ouvertes se valident en main propre, par échange de codes dans l'application.</td></tr>
-  <tr><td>📋 Consigne</td><td>Travail sur papier, feuille nominative à QRCodes. L'application reste consultable comme en Découverte ; vous corrigez même sans rendu.</td></tr>
+  <tr><td>📋 Copie papier</td><td>Travail sur papier, feuille nominative à QRCodes. L'application reste consultable comme en Découverte ; vous corrigez même sans rendu.</td></tr>
   <tr><td>🔁 Entraînement</td><td>Le chapitre se rejoue à volonté, à blanc, sans retour pendant la saisie ; « Terminer » donne la note sur 20 et le corrigé. Avec « Questions tirées », de nouvelles questions à chaque fois. <strong>Rien n'est enregistré</strong> : ni progression, ni rendu, ni note — dans les suivis, le chapitre s'affiche « Entraînement ».</td></tr>
 </table>
 <p><strong>Le mode est figé au premier démarrage de chaque apprenant.</strong> Le changer ensuite
@@ -162,7 +162,7 @@ archivées de ce rang ou au-delà sont effacées. Une correction déjà publiée
 comme la pénalité d'un cours non lu, avec son explication dans l'appréciation : c'est là, et
 seulement là, qu'il compte. Vous pouvez le modifier.</p>
 
-<h4>🖨️ Imprimer fiches apprenants (mode Consigne)</h4>
+<h4>🖨️ Imprimer fiches apprenants (mode Copie papier)</h4>
 <p>Le bouton <strong>« 🖨️ Imprimer fiches apprenants »</strong> de la carte imprime, par apprenant,
 les énoncés, la place pour écrire et un QRCode par question, à scanner depuis
 « ✍️ Correction en salle ». Chaque QRCode ne vaut que pour son apprenant, dont le nom est écrit
@@ -177,7 +177,7 @@ en vertical à côté : on sait à qui est une feuille ramassée, et on dissuade
 </ul>
 
 <h4>🖨️ L'apprenant imprime son chapitre</h4>
-<p>En Découverte, Atelier AR et Consigne, le bouton <strong>« 🖨️ Imprimer »</strong> de la page du
+<p>En Découverte, Atelier AR et Copie papier, le bouton <strong>« 🖨️ Imprimer »</strong> de la page du
 chapitre imprime le chapitre tel qu'il s'affiche (tableaux, code, images), avec ou sans
 <strong>les cours</strong>, avec ou sans <strong>ses réponses</strong> — sans elles, les questions
 sortent à blanc, avec la place pour répondre. Les indications et les boutons ne s'impriment pas ;

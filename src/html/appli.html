@@ -1,0 +1,89 @@
+<!-- src/html/appli.html — XEdu au téléphone : les salles des fichiers XEdu que ce téléphone suit (08/12/2026)
+     L'entrée de l'appli installable : le QR d'une salle (XEdu de bureau, 📱 de « Copies à corriger ») y mène avec
+     #appairer=CODE. Dans une salle, les trois gestes que le formateur a permis à ce téléphone : correction en salle,
+     question par son QR, copies papier. Voir src/js/atelier/appliXedu.js et sessionAgent.js. -->
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>XEdu</title>
+    <link rel="icon" href="data:,">
+    <link rel="manifest" href="../../mobile/manifest.webmanifest">
+    <meta name="theme-color" content="#1b4f72">
+    <meta name="mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="default">
+    <meta name="apple-mobile-web-app-title" content="XEdu">
+    <link rel="apple-touch-icon" href="../../mobile/icones/apple-touch-icon-180.png">
+
+    <script>window._ELECTRON_DEPTH = 2;</script>
+    <script src="../../src/js/config.js"></script>
+    <link rel="stylesheet" href="../../src/assets/css/style.css">
+    <script src="../../src/js/atelier/sessionAgent.js"></script>
+    <script src="../../src/js/atelier/appliXedu.js"></script>
+    <style>
+        body { background: #eef4f8; margin: 0; padding: 0; }
+        .ax-page { max-width: 560px; margin: 0 auto; padding: 0.75rem; }
+        .ax-titre { font-size: 1.2rem; font-weight: 700; color: #1b4f72; margin: 0.5rem 0 0.25rem 0; }
+        .ax-sous { font-size: 0.85rem; color: #5d6d7e; margin: 0 0 1rem 0; }
+        .ax-carte { background: white; border-radius: 10px; padding: 1rem; box-shadow: 0 2px 6px rgba(0,0,0,0.08); margin-bottom: 0.75rem; }
+        .ax-carte h2 { font-size: 1rem; margin: 0 0 0.25rem 0; color: #1b4f72; }
+        /* « Rejoindre une salle » : repliée dès qu'une salle est suivie, dépliée sinon. */
+        details.ax-carte > summary { font-size: 1rem; font-weight: 700; color: #1b4f72; cursor: pointer; }
+        details.ax-carte[open] > summary { margin-bottom: 0.25rem; }
+        .ax-meta { font-size: 0.8rem; color: #5d6d7e; margin: 0 0 0.75rem 0; }
+        .ax-serveur { font-size: 0.75rem; color: #7f8c8d; text-transform: uppercase; letter-spacing: 0.04em; margin: 1rem 0 0.4rem 0.2rem; }
+        .ax-geste { display: block; width: 100%; text-align: left; padding: 0.8rem 1rem; margin: 0.4rem 0 0 0; border-radius: 8px;
+                    border: 1px solid #c9dcef; background: #f4f9ff; color: #1b4f72; font-size: 1rem; font-weight: 600; cursor: pointer; }
+        .ax-geste small { display: block; font-weight: 400; color: #5d6d7e; font-size: 0.8rem; margin-top: 0.15rem; }
+        .ax-ligne { display: flex; gap: 0.5rem; }
+        .ax-ligne input { flex: 1; font-size: 1.1rem; padding: 0.5rem; letter-spacing: 0.1em; text-transform: uppercase; border: 1px solid #bbb; border-radius: 6px; }
+        .ax-ligne button, .ax-bouton { padding: 0.5rem 0.9rem; border-radius: 6px; border: none; background: #1b4f72; color: white; font-weight: 600; cursor: pointer; }
+        .ax-lien { background: none; border: none; color: #1b4f72; text-decoration: underline; cursor: pointer; font-size: 0.8rem; padding: 0; }
+        .ax-message { padding: 0.6rem 0.75rem; border-radius: 6px; margin-bottom: 0.75rem; font-size: 0.9rem; }
+        .ax-message.ok { background: #e8f5e9; color: #2e7d32; }
+        .ax-message.erreur { background: #fdecea; color: #b3261e; }
+        .ax-message.info { background: #f3f6f9; color: #333; }
+        [hidden] { display: none !important; }
+    </style>
+</head>
+<body>
+<div class="ax-page">
+    <div class="ax-titre">📱 XEdu</div>
+    <p class="ax-sous">Corriger en salle, corriger une question par son QR, photographier des copies.</p>
+
+    <div class="ax-message" id="ax-message" hidden></div>
+
+    <div id="ax-salles"></div>
+
+    <div class="ax-carte" id="ax-installer" hidden>
+        <h2>Installer l'appli</h2>
+        <p class="ax-meta" id="ax-installer-aide">Ajoutez XEdu à l'écran d'accueil : elle s'ouvrira comme une application.</p>
+        <button class="ax-bouton" id="ax-installer-bouton" type="button" hidden>Installer</button>
+    </div>
+
+    <details class="ax-carte" id="ax-rejoindre" open>
+        <summary id="ax-rejoindre-titre">Rejoindre une salle</summary>
+        <p class="ax-meta">Scannez avec l'appareil photo le QR affiché dans XEdu (📱 de « Copies à corriger »), ou tapez son code.</p>
+        <form class="ax-ligne" id="ax-form-code">
+            <input type="text" id="ax-code" autocomplete="off" placeholder="ABCD-EFGH" maxlength="12">
+            <button type="submit">Rejoindre</button>
+        </form>
+    </details>
+</div>
+<script>
+    document.addEventListener('DOMContentLoaded', function () { AppliXedu.init(); });
+    // Le service worker (sw.js, à la racine) : la même garde que suiviAtelier.html.
+    (function () {
+        if (window.IS_ELECTRON || !window.isSecureContext) return;
+        if (!('serviceWorker' in navigator)) return;
+        var base = (window.BASE || '').replace(/\/$/, '');
+        navigator.serviceWorker.register(base + '/sw.js', { scope: base + '/', updateViaCache: 'none' })
+            .then(function (reg) { return reg.update(); })
+            .catch(function (e) { console.info('[PWA] service worker non enregistré :', e.message); });
+        if (navigator.storage && navigator.storage.persist) navigator.storage.persist();
+    })();
+</script>
+</body>
+</html>

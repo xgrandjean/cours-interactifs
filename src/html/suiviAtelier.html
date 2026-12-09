@@ -42,6 +42,7 @@
     <script src="../../src/js/simulation.js"></script>
     <script src="../../src/js/vendor/marked.umd.js"></script>
     <script src="../../src/js/core/reponseFormatee.js"></script>
+    <script src="../../src/js/atelier/sessionAgent.js"></script>
     <script src="../../src/js/atelier/suiviAtelier.js"></script>
     <style>
         /* Outil conçu pour un téléphone tenu à une main, en atelier :
@@ -69,6 +70,8 @@
                      background: #1b4f72; color: white; font-size: 1rem; font-weight: 600;
                      cursor: pointer; margin-top: 0.75rem; }
         .sa-bouton:active { background: #143a56; }
+        /* Correction enregistrée ou proposée : « ✓ Corrigé », en vert, jusqu'à la prochaine modification. */
+        .sa-bouton:disabled { background: #1e8449; color: white; opacity: 1; cursor: default; }
         .sa-choix { display: block; width: 100%; text-align: left; padding: 0.85rem;
                     margin-bottom: 0.5rem; border: 1px solid #d6eaf8; border-radius: 8px;
                     background: #f7fbfe; font-size: 0.95rem; cursor: pointer; }
@@ -262,7 +265,7 @@
                 <div class="sa-message" id="msg-eval"></div>
             </form>
             <div id="eval-autres" hidden></div>
-            <button type="button" class="sa-lien" data-retour-code>← Annuler</button>
+            <button type="button" class="sa-lien" id="lien-quitter-eval" data-retour-code>← Annuler</button>
         </div>
 
         <!-- Les deux appréciations de l'activité, au niveau chapitre : elles doivent pouvoir

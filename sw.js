@@ -39,14 +39,15 @@
 
 'use strict';
 
-const SW_VERSION = '2026-11-29';        // diagnostic seulement — rien n'en dépend
+const SW_VERSION = '2026-12-09';        // diagnostic seulement — rien n'en dépend
 
 // Le worker n'a pas accès à window.BASE : il déduit sa racine de sa propre adresse.
 // '/cours-interactifs/' sur GitHub Pages, '/' en local.
 const RACINE = new URL('./', self.location).pathname;
 const PAGE   = RACINE + 'src/html/suiviAtelier.html';
-// Les pages de l'appli du téléphone : « Correction en salle », et « Copies papier » (serveur XEdu, 29/11/2026).
-const PAGES  = new Set([PAGE, RACINE + 'src/html/copiesPapier.html']);
+// Les pages de l'appli du téléphone : « Correction en salle », « Copies papier » (serveur XEdu, 29/11/2026) et
+// l'accueil des salles XEdu (appli.html, 08/12/2026), start_url du manifeste.
+const PAGES  = new Set([PAGE, RACINE + 'src/html/copiesPapier.html', RACINE + 'src/html/appli.html']);
 const COURS  = RACINE + 'parcours/cours.json';
 
 const CACHE  = 'correction-en-salle';   // nom stable : réconcilié, jamais versionné
@@ -71,6 +72,9 @@ const COQUILLE_LEGERE = [
     'src/js/atelier/suiviAtelier.js',
     'src/html/copiesPapier.html',
     'src/js/atelier/copiesPapier.js',
+    'src/html/appli.html',
+    'src/js/atelier/appliXedu.js',
+    'src/js/atelier/sessionAgent.js',
     'storage/config.json',
     'storage/provider.xedu.js',
     // Les trois providers : config.json choisit au runtime, et deploySite() (XSpro)

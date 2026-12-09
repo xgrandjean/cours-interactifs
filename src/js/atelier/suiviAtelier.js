@@ -52,6 +52,7 @@ const SuiviAtelier = {
 
     slug: null,
     formateur: 'Formateur',
+    agent: null,      // le téléphone d'une salle XEdu (sessionAgent.js), sinon null
     contexte: null,   // question en cours d'évaluation
     flux: null,       // flux caméra en cours, à couper en quittant l'écran de scan
     _lectureEnCours: false,   // une charge est en cours de résolution
@@ -64,6 +65,9 @@ const SuiviAtelier = {
     async init() {
         this.slug = new URLSearchParams(window.location.search).get('parcours') || '';
         this._brancher();
+
+        // 📱 Le téléphone d'une salle XEdu (appli.html, 08/12/2026) : l'adresse nomme la salle, l'agent signe.
+        if (await this._entrerCommeAgent()) return;
 
         // Serveur XEdu (mode Web) : pas de mot de passe, la session GitHub du formateur. Déjà connecté (cookie du
         // serveur) : on entre ; sinon, la page de connexion, qui revient ici.
@@ -96,7 +100,7 @@ const SuiviAtelier = {
             this._chercherCodeDirect();
         });
         document.getElementById('btn-changer-parcours').addEventListener('click', () => {
-            window.location.search = '';
+            this._allerParcours('');
         });
         document.getElementById('lien-repli').addEventListener('click', () => this._repli());
         document.getElementById('form-eval').addEventListener('submit', (e) => {
@@ -125,6 +129,7 @@ const SuiviAtelier = {
             bouton.addEventListener('click', () => this._ecran('code'));
         });
         document.getElementById('btn-deconnexion').addEventListener('click', async () => {
+            if (this.agent) { window.location.href = 'appli.html'; return; }
             sessionStorage.removeItem('teacher_authenticated');
             if (window._storageBackend === 'xedu' && window._storageProvider && window._storageProvider.sortir) {
                 await window._storageProvider.sortir();
@@ -140,14 +145,154 @@ const SuiviAtelier = {
     async _lienCopiesPapier() {
         try { await storage.init(); } catch (_) { return; }
         if (window._storageBackend !== 'xedu' || document.getElementById('btn-copies-papier')) return;
+        if (this.agent && !SessionAgent.aLeGeste(this.agent, 'copies')) return;
         const quitter = document.getElementById('btn-deconnexion');
         if (!quitter || !quitter.parentElement) return;
         const bouton = document.createElement('button');
         bouton.type = 'button';
         bouton.id = 'btn-copies-papier';
         bouton.textContent = '📄 Copies papier';
-        bouton.addEventListener('click', () => { window.location.href = 'copiesPapier.html'; });
+        bouton.addEventListener('click', () => {
+            window.location.href = this.agent
+                ? SessionAgent.adressePage('copiesPapier.html', this.agent.api, this.agent.salle)
+                : 'copiesPapier.html';
+        });
         quitter.parentElement.insertBefore(bouton, quitter);
+    },
+
+    // ------------------------------------------------------------------------
+    // LE TÉLÉPHONE D'UNE SALLE XEDU (08/12/2026)
+    // ------------------------------------------------------------------------
+    // L'appli (appli.html) ouvre cette page avec ?salle=…&serveur=… : le téléphone est un AGENT de cette salle,
+    // relié par son QR (sessionAgent.js). Ni GitHub ni mot de passe ; le serveur ne lui ouvre que les parcours et
+    // les gestes que le formateur lui a donnés. Sans « Corrections écrites directement » (réglé PAR TÉLÉPHONE dans XEdu,
+    // décoché par défaut), une question ouverte par son QR n'écrit rien : la note part en PROPOSITION, validée ou non
+    // dans « Copies à corriger ». Les droits sont relus au serveur à chaque ouverture de la page.
+
+    /** Rend vrai si la page est celle d'un agent (entrée faite, ou salle inconnue dite). */
+    async _entrerCommeAgent() {
+        if (!window.SessionAgent) return false;
+        const p = new URLSearchParams(window.location.search);
+        if (!p.get('salle')) {
+            // Le téléphone d'une salle (ou l'appli installée) n'entre jamais par GitHub : retour à l'accueil des salles.
+            if (!SessionAgent.telephoneDeSalle()) return false;
+            window.location.replace('appli.html');
+            return true;
+        }
+        // Les droits du téléphone ont pu changer dans XEdu (gestes, parcours, écriture directe) : relus d'abord ;
+        // hors ligne, ceux gardés sur le téléphone.
+        try { await SessionAgent.rafraichir(p.get('serveur') || SessionAgent.apiDuSite()); } catch (_) { /* hors ligne */ }
+        const agent = SessionAgent.activerDepuisAdresse();
+        if (!agent) {
+            window.location.replace('appli.html');
+            return true;
+        }
+        this.agent = agent;
+        try { await storage.init(); } catch (_) { /* hors ligne : les lectures le diront */ }
+        this.formateur = agent.nom || 'Téléphone';
+        document.getElementById('nom-formateur').textContent = `${this.formateur} · ${agent.nomSalle || ''}`;
+        document.getElementById('nom-parcours').textContent = this.slug ? await this._libelleParcours(this.slug) : '—';
+        const quitter = document.getElementById('btn-deconnexion');
+        if (quitter) quitter.textContent = '↩ Salles';
+        this._lienCopiesPapier();
+
+        // Un QR lu dans une autre salle de ce téléphone : la page a été rouverte sur la bonne salle avec sa charge.
+        const charge = p.get('charge');
+        if (charge) {
+            this._ecran('scan');
+            const ouverte = await this._ouvrirCharge(charge);
+            this._remplacerAdresse();   // un rechargement ne rouvre pas la même question
+            if (!ouverte) this._scan();
+            return true;
+        }
+        if (p.get('scan') === '1' || !SessionAgent.aLeGeste(agent, 'atelier')) {
+            this._scan();
+            return true;
+        }
+        if (!this.slug) this._parcours(); else this._ecran('code');
+        return true;
+    },
+
+    /** L'adresse de cette page sur un autre parcours, en gardant la salle de l'agent. */
+    _adresseParcours(slug, plus = {}) {
+        if (this.agent) {
+            const extra = Object.assign(slug ? { parcours: slug } : {}, plus);
+            return SessionAgent.adressePage('suiviAtelier.html', this.agent.api, this.agent.salle, extra);
+        }
+        return slug ? `?parcours=${encodeURIComponent(slug)}` : window.location.pathname;
+    },
+
+    _allerParcours(slug) {
+        window.location.href = this._adresseParcours(slug);
+    },
+
+    _remplacerAdresse() {
+        window.history.replaceState(null, '', this._adresseParcours(this.slug));
+    },
+
+    /** Le parcours d'un QR n'est pas dans cette salle : une autre salle du même serveur le suit-elle ? */
+    _salleDuParcours(slug, chaine) {
+        if (!this.agent || (this.agent.slugs || []).includes(slug)) return 'ici';
+        const autre = SessionAgent.sallePourSlug(this.agent.api, slug);
+        if (!autre) return null;
+        window.location.replace(SessionAgent.adressePage('suiviAtelier.html', this.agent.api, autre.idSalle,
+            { parcours: slug, charge: chaine }));
+        return 'ailleurs';
+    },
+
+    /** Sans écriture directe (réglage du téléphone dans la salle), la correction d'une question ouverte par son QR part en proposition. */
+    _doitProposer(origine, rituel) {
+        const a = this.agent;
+        if (!a || a.ecritureDirecte) return false;
+        if (rituel && SessionAgent.aLeGeste(a, 'atelier')) return false;   // l'AR reste le geste de l'atelier
+        return origine === 'scan' || !SessionAgent.aLeGeste(a, 'atelier');
+    },
+
+    async _proposer() {
+        const { token, chapitreId, questionId, question } = this.contexte;
+        const points = this._lirePoints(question.points);
+        if (points === null) return;
+        const appreciation = document.getElementById('champ-appreciation').value.trim();
+        this._message('msg-eval', 'Envoi…', 'attente');
+        const idProposition = 'p' + Date.now().toString(36) + Math.random().toString(36).slice(2, 10);
+        try {
+            await window._storageProvider._fetch('POST', 'corrections/proposer', { corps: {
+                idProposition, slug: this.slug, jeton: token, chapitreId: String(chapitreId), questionId: String(questionId),
+                points, appreciation
+            } });
+        } catch (e) {
+            return this._message('msg-eval', 'Proposition non envoyée : ' + (e.message || e));
+        }
+        this._message('msg-eval',
+            `Proposition envoyée : ${this._nombre(points)} / ${this._nombre(question.points)}, à valider dans XEdu.`, 'info');
+        this._etatEnregistre(true);
+    },
+
+    /**
+     * L'état du bouton de la correction (08/12/2026, demande de l'utilisateur) : une fois enregistrée ou proposée, le
+     * bouton dit « ✓ Corrigé » / « ✓ Proposé à XEdu », grisé, et « ← Annuler » devient « ← Retour » ; dès que les
+     * points ou l'appréciation changent, « Enregistrer la correction » (ou « Proposer ») et « ← Annuler » reviennent.
+     */
+    _etatEnregistre(fait) {
+        const bouton = document.getElementById('btn-direct');
+        const quitter = document.getElementById('lien-quitter-eval');
+        if (this.contexte) this.contexte.enregistre = fait;
+        if (bouton.dataset.libelle === undefined) bouton.dataset.libelle = bouton.textContent;
+        const proposer = !!(this.contexte && this.contexte.proposer);
+        bouton.disabled = fait;
+        bouton.textContent = fait ? (proposer ? '✓ Proposé à XEdu' : '✓ Corrigé')
+                                  : (proposer ? '📤 Proposer à XEdu' : bouton.dataset.libelle);
+        if (quitter) quitter.textContent = fait ? '← Retour' : '← Annuler';
+        if (!this._suiviModification) {
+            this._suiviModification = true;
+            const rouvrir = () => {
+                if (!this.contexte || !this.contexte.enregistre) return;
+                this._etatEnregistre(false);
+                this._message('msg-eval', '');
+            };
+            document.getElementById('champ-points').addEventListener('input', rouvrir);
+            document.getElementById('champ-appreciation').addEventListener('input', rouvrir);
+        }
     },
 
     /**
@@ -305,6 +450,10 @@ const SuiviAtelier = {
      * appareils partagés, et c'est lui qui signera les AR émis.
      */
     async _chargerIdentite() {
+        if (this.agent) {
+            document.getElementById('nom-parcours').textContent = this.slug ? await this._libelleParcours(this.slug) : '—';
+            return;
+        }
         let nom = sessionStorage.getItem('teacher_name');
         if (!nom) {
             try { nom = await storage.get('teacher_name'); } catch (_) {}
@@ -355,7 +504,7 @@ const SuiviAtelier = {
             bouton.className = 'sa-choix';
             bouton.textContent = p.label || p.slug;
             bouton.addEventListener('click', () => {
-                window.location.search = `?parcours=${encodeURIComponent(p.slug)}`;
+                this._allerParcours(p.slug);
             });
             liste.appendChild(bouton);
         });
@@ -410,7 +559,7 @@ const SuiviAtelier = {
         }
 
         this.slug = cle.slice(0, cle.length - suffixe.length);
-        window.history.replaceState(null, '', `?parcours=${encodeURIComponent(this.slug)}`);
+        this._remplacerAdresse();
         await this._chargerIdentite();
 
         this._message('msg-code-direct', '');
@@ -477,9 +626,16 @@ const SuiviAtelier = {
             return false;
         }
 
+        const salle = this._salleDuParcours(charge.slug, chaine);
+        if (salle === 'ailleurs') return false;   // la page se rouvre sur la salle qui suit ce parcours
+        if (salle === null) {
+            this._message(this.flux ? 'msg-scan-camera' : 'msg-scan',
+                          "Ce parcours n'est pas suivi par les salles de ce téléphone.");
+            return false;
+        }
         if (charge.slug !== this.slug) {
             this.slug = charge.slug;
-            window.history.replaceState(null, '', `?parcours=${encodeURIComponent(this.slug)}`);
+            this._remplacerAdresse();
             await this._chargerIdentite();
         }
 
@@ -496,7 +652,7 @@ const SuiviAtelier = {
 
         // On ne coupe la caméra qu'une fois la question réellement ouverte : si _ouvrir
         // échoue, il faut pouvoir viser un autre écran sans rien relancer.
-        const ouvert = await this._ouvrir(token, charge.chapitreId, charge.questionId, null);
+        const ouvert = await this._ouvrir(token, charge.chapitreId, charge.questionId, null, 'scan');
         if (!ouvert) return false;
 
         this._couperCamera();
@@ -789,7 +945,7 @@ const SuiviAtelier = {
     // ÉVALUATION
     // ------------------------------------------------------------------------
 
-    async _ouvrir(token, chapitreId, questionId, code) {
+    async _ouvrir(token, chapitreId, questionId, code, origine = null) {
         const progression = await storage.get(this._cleProgression(token));
         const zone = this._zoneMessage();
         if (!progression) {
@@ -835,8 +991,9 @@ const SuiviAtelier = {
                          && question.rule !== REGLE_HORS_CONSIGNE;
         const modeAtelier = await this._modeAtelier(progression, chapitreId);
 
+        const proposer = this._doitProposer(origine, estConsigne && modeAtelier);
         this.contexte = { token, chapitreId, questionId, question, code, donnees,
-                          estConsigne, modeAtelier };
+                          estConsigne, modeAtelier, proposer };
 
         document.getElementById('eval-apprenant').textContent =
             `${apprenant?.name || token}${apprenant?.class ? ' · ' + apprenant.class : ''}`;
@@ -849,7 +1006,7 @@ const SuiviAtelier = {
         document.getElementById('eval-bloc-criteres').hidden = !question.hintHtml;
 
         // « Compte rendu » est le vocabulaire du rituel Atelier ; ailleurs c'est une réponse.
-        const rituel = estConsigne && modeAtelier;
+        const rituel = estConsigne && modeAtelier && !proposer;
         document.getElementById('eval-titre-reponse').textContent =
             rituel ? "Compte rendu de l'apprenant" : "Réponse de l'apprenant";
         // Avant le correctif du 2026-10-05, l'auto-positionnement pouvait remplacer le
@@ -882,6 +1039,13 @@ const SuiviAtelier = {
         // Un seul bouton : générer l'AR enregistre déjà la correction.
         document.getElementById('btn-ar').hidden = !rituel;
         document.getElementById('btn-direct').hidden = rituel;
+        // 📱 Écriture mixte : la note part en proposition, et les appréciations du chapitre (qui s'écrivent) se taisent.
+        const btnDirect = document.getElementById('btn-direct');
+        if (btnDirect.dataset.libelle === undefined) btnDirect.dataset.libelle = btnDirect.textContent;
+        btnDirect.textContent = proposer ? '📤 Proposer à XEdu' : btnDirect.dataset.libelle;
+        this._etatEnregistre(false);
+        const repliAppreciations = document.getElementById('bloc-appreciation-bonus').closest('details');
+        if (repliAppreciations) repliAppreciations.hidden = proposer;
 
         // Réévaluation : le précédent AR cessera de fonctionner dès que le nouveau sera émis.
         const avis = document.getElementById('eval-deja');
@@ -999,6 +1163,7 @@ const SuiviAtelier = {
      */
     async _enregistrerDirect() {
         if (!this.contexte) return;
+        if (this.contexte.proposer) return this._proposer();
         const { token, chapitreId, questionId, question } = this.contexte;
 
         const points = this._lirePoints(question.points);
@@ -1022,6 +1187,7 @@ const SuiviAtelier = {
         document.getElementById('eval-deja').textContent = this._avisDejaCorrigee(donnees);
         this._message('msg-eval',
             `Correction enregistrée : ${this._nombre(points)} / ${this._nombre(question.points)}.`, 'info');
+        this._etatEnregistre(true);
         await this._autresAttentes(token, questionId, 'eval-autres');
     },
 
@@ -1091,7 +1257,7 @@ const SuiviAtelier = {
 
         // Le bouton AR est masqué hors rituel, mais la touche Entrée soumet quand même le
         // formulaire : sans cette garde, une question ordinaire déclencherait un AR.
-        if (!(estConsigne && modeAtelier)) return this._enregistrerDirect();
+        if (!(estConsigne && modeAtelier) || this.contexte.proposer) return this._enregistrerDirect();
 
         const points = this._lirePoints(question.points);
         if (points === null) return;

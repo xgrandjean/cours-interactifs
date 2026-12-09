@@ -18,7 +18,7 @@ function getChapterBadgeState(chapter, chapterConfig = {}, jeton = null) {
     // lui, s'exprime uniquement par le libellé (+ sa propre icône pour les statuts de rendu,
     // universels et déjà indépendants du mode). Convention alignée sur chapterRenderer.js
     // (page d'accueil élève) : 📖 Découverte, 📝 Examen, 🥽 Blind, 💰 Millionnaire, 🧾 Atelier AR,
-    // 📋 Consigne.
+    // 📋 Copie papier (le mode « consigne » du code).
     const modeIcon = mode === 'entrainement' ? '🔁'
         : mode === 'exam' ? '📝'
         : mode === 'blind' ? '🥽'
