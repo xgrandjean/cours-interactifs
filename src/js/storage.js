@@ -888,7 +888,11 @@ async function loadProvider() {
         if (!window._storageBackend) window._storageBackend = providerName;
         // Écritures des élèves par la fonction serveur (case de la fenêtre des paramètres de la
         // base, 19/11/2026) : n'a de sens que pour une base distante. Lu par parcours.js.
-        window._ecrituresParPont = (providerName === 'appwrite' || providerName === 'supabase')
+        // Appwrite seulement (10/12/2026) : c'est le contournement de SA limite d'écritures (120 par
+        // minute pour la salle), et la fonction Supabase ne sait pas servir une base personnelle
+        // (elle lit une colonne owner_id que ce schéma n'a pas). Une config Supabase publiée avec la
+        // case cochée aurait fait échouer toutes les sauvegardes des apprenants.
+        window._ecrituresParPont = providerName === 'appwrite'
             && !!(config && config.ecrituresParPont === true);
         console.log('[storage] window._storageProvider prêt:', providerName,
             window._ecrituresParPont ? '(écritures des élèves par la fonction serveur)' : '');
