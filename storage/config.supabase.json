@@ -1,0 +1,8 @@
+{
+  "storage": "supabase",
+  "supabase": {
+    "url": "https://qyqequuvavnmoucftkzt.supabase.co",
+    "anonKey": "sb_publishable_iZ9zaTKaq-eaDT7Kic1p3g_9MeBoLA7"
+  },
+  "ecrituresParPont": false
+}
