@@ -416,9 +416,25 @@
         return Array.isArray(q.correctAnswers) ? q.correctAnswers.join(' ou ') : String(q.correctAnswers);
     }
 
+    /** L'énoncé en texte brut (balises ôtées, espaces resserrés) ; '' s'il n'y en a pas. */
+    function enonceBrut(q) {
+        const html = q && (q.questionText || q.text || '');
+        if (!html) return '';
+        const tmp = document.createElement('div');
+        tmp.innerHTML = String(html);
+        return (tmp.textContent || '').replace(/\s+/g, ' ').trim();
+    }
+
+    /** Début de l'énoncé : un bilan est concis, le texte entier reste au survol. */
+    function debutEnonce(texte, max = 70) {
+        return texte.length > max ? texte.slice(0, max).replace(/\s+\S*$/, '') + '…' : texte;
+    }
+
     function ligneQuestion(detail, rang) {
         const q = questionPubliee(detail.id);
-        const titre = echapper((q && q.title) || ('Question ' + rang));
+        const brut = enonceBrut(q);
+        const titre = echapper((q && q.title) || ('Question ' + rang))
+            + (brut ? ' <span class="entrainement-enonce" title="' + echapper(brut) + '">— ' + echapper(debutEnonce(brut)) + '</span>' : '');
         const repondu = enClair(q, detail.reponse);
         let pastille;
         let classe;

@@ -1186,6 +1186,7 @@
 .entrainement-ligne.juste { border-left-color: #27ae60; }
 .entrainement-ligne.faux { border-left-color: #e74c3c; }
 .entrainement-ligne-tete { display: flex; justify-content: space-between; gap: 0.5rem; font-weight: 600; }
+.entrainement-enonce { font-weight: 400; color: #555; cursor: help; }
 .entrainement-pastille { white-space: nowrap; font-size: 0.85rem; padding: 0.1rem 0.5rem; border-radius: 10px; background: #e9ecef; }
 .entrainement-pastille.juste { background: #d4edda; color: #155724; }
 .entrainement-pastille.faux { background: #f8d7da; color: #721c24; }
