@@ -779,16 +779,28 @@ async function lireVeilleBase(provider, providerName) {
 }
 
 // La même page sur le nouveau site : le chemin sous la base du site, et ses paramètres (parcours, jeton).
-function adresseApresVeille(adresse) {
+// Le lien de l'avis. Une page qui nomme son parcours (?parcours=, le lien de l'apprenant) : la même page sur le nouveau
+// site, paramètres compris (jeton). Sinon, le parcours de la session de l'onglet : la page de connexion du nouveau site
+// sur ce parcours (le jeton se retape : il ne quitte pas l'ancien site). Sinon l'accueil de la veille (la page de
+// connexion du formateur, https://xspro.fr/<nom>) : sur un serveur XEdu, la page de connexion seule n'a pas de liste.
+function adresseApresVeille(veille) {
+    const adresse = String(veille.adresse || '').replace(/\/+$/, '');
+    const params = new URLSearchParams(window.location.search);
+    if (!params.get('parcours')) {
+        let slug = null;
+        try { slug = sessionStorage.getItem('parcours:current:slug'); } catch (_) { /* stockage refusé */ }
+        if (slug) return adresse + '/src/html/login.html?parcours=' + encodeURIComponent(slug);
+        if (typeof veille.accueil === 'string' && /^https:\/\//i.test(veille.accueil)) return veille.accueil;
+    }
     const base = (window.BASE || '').replace(/\/$/, '');
     let chemin = window.location.pathname;
     if (base && chemin.indexOf(base) === 0) chemin = chemin.slice(base.length);
     if (!chemin || chemin === '/') chemin = '/src/html/login.html';
-    return adresse.replace(/\/+$/, '') + chemin + window.location.search + window.location.hash;
+    return adresse + chemin + window.location.search + window.location.hash;
 }
 
 function afficherVeilleBase(veille) {
-    const cible = adresseApresVeille(veille.adresse);
+    const cible = adresseApresVeille(veille);
     const poser = function () {
         const fond = document.createElement('div');
         fond.style.cssText = 'position:fixed;inset:0;z-index:2147483647;background:#f4f6f9;display:flex;'
