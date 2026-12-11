@@ -139,16 +139,23 @@
             if (div) div.style.display = 'none';
         }
 
-        // Un élève anonyme, en mode Web (backend cloud, aucune session formateur
-        // active sur ce provider), ne peut plus lire "{slug}:teacher:users_list"
-        // en direct depuis que la RLS est fermée : owner_id = auth.uid() échoue
-        // toujours pour un appel anonyme. Même condition que
-        // shouldUseProgressBridge() dans parcours.js (non exposée globalement,
-        // recopiée ici à l'identique).
-        function shouldUseProgressBridge(provider) {
+        // Un élève anonyme, en mode Web multi-formateur (RLS fermée), ne peut pas lire
+        // "{slug}:teacher:users_list" en direct : il passe par la fonction serveur.
+        // Le juge est Parcours.utiliserPont(), comme pour les autres pages : direct quand
+        // cours.json a pu être lu dans la base sans session (mode Personnel).
+        //
+        // 10/12/2026 : cette page gardait sa propre copie de l'ancienne règle (« Supabase ou
+        // Appwrite sans session formateur → toujours la fonction »). Sur une base Supabase
+        // personnelle, où la fonction n'est pas déployée, aucun apprenant ne pouvait se connecter :
+        // « Service momentanément indisponible » (préflight CORS refusé sur /functions/v1/).
+        async function shouldUseProgressBridge(provider) {
             const backend = window._storageBackend;
             if (backend !== 'supabase' && backend !== 'appwrite') return false;
-            return !(provider && provider._ownerId);
+            if (provider && provider._ownerId) return false;
+            if (window.Parcours && typeof window.Parcours.utiliserPont === 'function') {
+                try { return await window.Parcours.utiliserPont(); } catch (_) { /* règle prudente ci-dessous */ }
+            }
+            return true;
         }
 
         // 📦 Parcours archivés par le formateur (cours.json, archive: true) : retirés des listes,
@@ -181,7 +188,7 @@
                     showError('Service momentanément indisponible. Réessayez dans quelques instants.');
                     return;
                 }
-            } else if (shouldUseProgressBridge(provider)) {
+            } else if (await shouldUseProgressBridge(provider)) {
                 const result = await window.StudentProgressBridge.whoami(slug, token);
                 // Panne du service : ne pas dire « jeton invalide », ce serait
                 // faux et l'apprenant chercherait une faute qu'il n'a pas commise.
