@@ -736,6 +736,91 @@ function _poserSessionSurProviders(provider, accessToken, ownerId) {
     }
 }
 
+/* ─── Une base en veille (11/12/2026) ────────────────────────────────────────
+ *
+ * Quand les apprenants passent sur un autre site (XEdu sur xspro.fr), le formateur met l'ancienne base en
+ * veille depuis XPro : une seule clé, base_veille = { adresse, depuis }, rien d'effacé. Le site la lit avant
+ * de servir quoi que ce soit et, si elle est là, affiche un avis avec le lien vers la nouvelle adresse — la même
+ * page, avec son parcours et son jeton. Pas de redirection automatique (décision de l'utilisateur) : l'élève
+ * lit l'avis et clique. Une lecture refusée ou en échec vaut « pas en veille » : on ne ferme pas un site sur un
+ * doute. Sur un serveur XEdu, la veille est celle de l'espace d'UN formateur (les autres formateurs du serveur ne
+ * sont pas touchés) : elle se demande par le parcours de la page (?parcours=, ou celui de la session) ou par le nom
+ * du formateur (?formateur=, son lien court) ; une page qui ne nomme ni l'un ni l'autre n'est pas concernée. « Pas en veille » est retenu dix minutes par onglet, pour ne pas ajouter une lecture distante à
+ * chaque page (docs/echanges-base-cours.md de XPro).
+ */
+const CLE_VEILLE_BASE = 'base_veille';
+const DUREE_PAS_EN_VEILLE_MS = 10 * 60 * 1000;
+
+async function lireVeilleBase(provider, providerName) {
+    const memo = 'veille_base_verifiee_' + providerName;
+    // Un formateur connecté dans l'onglet n'est jamais arrêté : c'est lui qui pose et retire la veille.
+    try { if (sessionStorage.getItem('teacher_authenticated') === 'true') return null; } catch (_) { /* stockage refusé */ }
+    try {
+        const vu = Number(sessionStorage.getItem(memo) || 0);
+        if (vu && Date.now() - vu < DUREE_PAS_EN_VEILLE_MS) return null;
+    } catch (_) { /* sessionStorage refusé : on lit à chaque fois */ }
+    let valeur = null;
+    try {
+        if (typeof provider.veille === 'function') {
+            const params = new URLSearchParams(window.location.search);
+            let parcours = params.get('parcours');
+            try { if (!parcours) parcours = sessionStorage.getItem('parcours:current:slug'); } catch (_) { /* idem */ }
+            const formateur = parcours ? null : params.get('formateur');
+            if (!parcours && !formateur) return null;
+            valeur = await provider.veille({ parcours, formateur });
+        } else {
+            valeur = await provider.get(CLE_VEILLE_BASE);
+        }
+    } catch (_) { return null; }
+    if (typeof valeur === 'string') { try { valeur = JSON.parse(valeur); } catch (_) { valeur = null; } }
+    if (valeur && typeof valeur.adresse === 'string' && /^https?:\/\//i.test(valeur.adresse)) return valeur;
+    try { sessionStorage.setItem(memo, String(Date.now())); } catch (_) { /* rien */ }
+    return null;
+}
+
+// La même page sur le nouveau site : le chemin sous la base du site, et ses paramètres (parcours, jeton).
+function adresseApresVeille(adresse) {
+    const base = (window.BASE || '').replace(/\/$/, '');
+    let chemin = window.location.pathname;
+    if (base && chemin.indexOf(base) === 0) chemin = chemin.slice(base.length);
+    if (!chemin || chemin === '/') chemin = '/src/html/login.html';
+    return adresse.replace(/\/+$/, '') + chemin + window.location.search + window.location.hash;
+}
+
+function afficherVeilleBase(veille) {
+    const cible = adresseApresVeille(veille.adresse);
+    const poser = function () {
+        const fond = document.createElement('div');
+        fond.style.cssText = 'position:fixed;inset:0;z-index:2147483647;background:#f4f6f9;display:flex;'
+            + 'align-items:center;justify-content:center;font-family:"Segoe UI",Arial,sans-serif;padding:1rem;';
+        const boite = document.createElement('div');
+        boite.style.cssText = 'background:#fff;border-radius:10px;box-shadow:0 4px 24px rgba(0,0,0,.12);'
+            + 'max-width:480px;width:100%;padding:2rem;text-align:center;color:#333;';
+        const titre = document.createElement('h1');
+        titre.style.cssText = 'font-size:1.4rem;margin:0 0 1rem;';
+        titre.textContent = 'Le site a changé d’adresse';
+        const texte = document.createElement('p');
+        texte.style.cssText = 'margin:0 0 1.5rem;line-height:1.5;';
+        texte.textContent = (typeof veille.message === 'string' && veille.message.trim())
+            ? veille.message.trim()
+            : 'Ce site n’est plus utilisé. Ton travail continue à la nouvelle adresse, avec le même lien de connexion.';
+        const lien = document.createElement('a');
+        lien.href = cible;
+        lien.id = 'lienVeilleBase';
+        lien.textContent = 'Aller au nouveau site';
+        lien.style.cssText = 'display:inline-block;background:#0b6bcb;color:#fff;text-decoration:none;'
+            + 'padding:.7rem 1.6rem;border-radius:6px;font-size:1rem;';
+        const adresse = document.createElement('p');
+        adresse.style.cssText = 'margin:1.2rem 0 0;font-size:.85rem;color:#666;word-break:break-all;';
+        adresse.textContent = veille.adresse;
+        boite.append(titre, texte, lien, adresse);
+        fond.id = 'avisVeilleBase';
+        fond.appendChild(boite);
+        document.body.appendChild(fond);
+    };
+    if (document.body) poser(); else document.addEventListener('DOMContentLoaded', poser);
+}
+
 async function loadProvider() {
     try {
         const config = await loadConfig();
@@ -882,6 +967,19 @@ async function loadProvider() {
 
         } else {
             throw new Error('Provider inconnu: "' + providerName + '". Valeurs supportées: supabase, appwrite, xedu, sqlite, electron.');
+        }
+
+        // Une base en veille (11/12/2026) : XPro a posé la clé base_veille (« Mettre en veille… » de la fenêtre de la
+        // base), les apprenants travaillent désormais ailleurs. Le site ne lit ni n'écrit plus rien dans cette base —
+        // rien n'y est effacé, « Réactiver » la rend telle quelle — et dit où aller, avec le lien. XPro lui-même
+        // (Electron) n'est jamais arrêté : le formateur doit pouvoir sauvegarder et réactiver.
+        if (!window.IS_ELECTRON) {
+            const veille = await lireVeilleBase(provider, providerName);
+            if (veille) {
+                window._parcoursProvider = null;
+                afficherVeilleBase(veille);
+                return new Promise(function () {});   // la page s'arrête là : aucune lecture, aucune écriture
+            }
         }
 
         window._storageProvider = provider;
