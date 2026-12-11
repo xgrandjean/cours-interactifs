@@ -223,7 +223,7 @@ class StudentCorrectionModal extends CorrectionModal {
             .scm-row-value.scm-err { color: #c62828; font-weight: 500; text-decoration: line-through; opacity: 0.85; }
             .scm-sys-note { padding: 0.35rem 0.875rem; background: #f8f9fa; border-top: 1px solid #f0f0f0; font-size: 0.72rem; color: #6c757d; }
             .scm-q-comment { display: flex; gap: 8px; padding: 0.5rem 0.875rem; background: #dbeafe; border-top: 1px solid #bfdbfe; }
-            .scm-q-comment-text { font-size: 0.8rem; color: #1e3a8a; font-style: italic; line-height: 1.5; margin: 0; }
+            .scm-q-comment-text { font-size: 0.8rem; color: #1e3a8a; font-style: italic; line-height: 1.5; margin: 0; white-space: pre-line; }
             .scm-course-card { background: #ffffff; border: 1px solid #e9ecef; border-radius: 8px; padding: 0.55rem 0.875rem; display: flex; align-items: center; gap: 8px; }
             .scm-course-card.scm-err { border-left: 3px solid #dc3545; }
             .scm-course-name { font-size: 0.875rem; color: #2c3e50; flex: 1; }

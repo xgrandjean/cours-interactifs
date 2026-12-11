@@ -198,6 +198,7 @@
                 sessionStorage.setItem('teacher_authenticated', 'true');
                 sessionStorage.setItem('teacher_role', 'formateur');
                 sessionStorage.setItem('teacher_name', moi.login || 'Formateur');
+                storage.retenirProprietaireCache('xedu:' + (moi.idGithub || moi.login));
                 if (moi.admin) sessionStorage.setItem('xedu_admin', 'true'); else sessionStorage.removeItem('xedu_admin');
                 window.location.replace(pageApresConnexionXedu());
                 return true;

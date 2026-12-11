@@ -9,6 +9,7 @@
 //   async set(key, value)  → upsert (lève une exception si indisponible)
 //   async remove(key)      → suppression (lève une exception si indisponible)
 //   async keys()           → tableau de strings (lève une exception si indisponible)
+//   async lister(prefixe, { suffixe, valeurs }) → lecture groupée (facultative pour storage.js)
 // ============================================================================
 
 function SupabaseProvider(config) {
@@ -169,6 +170,55 @@ SupabaseProvider.prototype.remove = async function (key) {
 SupabaseProvider.prototype.keys = async function () {
     const data = await this._fetch('GET', '/rest/v1/' + this._table + '?select=key' + this._ownerFilter());
     return (data && Array.isArray(data)) ? data.map(row => row.key) : [];
+};
+
+/**
+ * LECTURE GROUPÉE (10/12/2026) — jumeau de AppwriteProvider.prototype.lister, et de la
+ * version Supabase de XPro (_makeSupabaseProvider dans ipcCoursInteractifs.js).
+ * Sans elle, une base Supabase personnelle faisait lire au tableau de bord formateur les
+ * progressions une à une, et retélécharger cours.json à chaque page (staticJson).
+ *
+ * Rend [{ key, value }] pour les clés qui commencent par `prefixe` (et finissent par
+ * `suffixe`, s'il est donné). Pages de 10 avec les valeurs — une progression pèse jusqu'à
+ * 600 Ko et _fetch coupe une requête au bout de 10 s —, de 100 sans. Triées par clé pour que
+ * les pages se suivent.
+ *
+ * `{ valeurs: false }` : [{ key, jeton }], le jeton étant `updated_at`, que set() (ici comme
+ * dans XPro) repose à chaque écriture : de quoi savoir si cours.json a changé sans le
+ * télécharger.
+ *
+ * Le « _ » des clés (student_…_progress) est un joker de LIKE : la base peut en rendre trop,
+ * le préfixe et le suffixe exacts sont revérifiés ici. Lève une exception si le réseau est
+ * indisponible — jamais une liste vide à la place.
+ */
+SupabaseProvider.prototype.lister = async function (prefixe, { suffixe = null, valeurs = true } = {}) {
+    const PAGE = valeurs ? 10 : 100;
+    const select = valeurs ? 'key,value,updated_at' : 'key,updated_at';
+    const motif = encodeURIComponent(prefixe) + '*' + (suffixe ? encodeURIComponent(suffixe) : '');
+    const result = [];
+
+    for (let debut = 0; ; debut += PAGE) {
+        const data = await this._fetch(
+            'GET',
+            '/rest/v1/' + this._table + '?select=' + select + '&key=like.' + motif + this._ownerFilter()
+            + '&order=key.asc&limit=' + PAGE + '&offset=' + debut
+        );
+        const lignes = Array.isArray(data) ? data : [];
+
+        for (const l of lignes) {
+            if (typeof l.key !== 'string' || !l.key.startsWith(prefixe)) continue;
+            if (suffixe && !l.key.endsWith(suffixe)) continue;
+            if (!valeurs) {
+                result.push({ key: l.key, jeton: l.updated_at || null });
+                continue;
+            }
+            result.push({ key: l.key, value: l.value === undefined ? null : l.value });
+        }
+
+        if (lignes.length < PAGE) break;
+    }
+
+    return result;
 };
 
 // Export global

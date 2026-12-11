@@ -981,6 +981,22 @@ const storage = {
     },
 
     /**
+     * Serveur XEdu : le cache local appartient au formateur dont la session l'a rempli. Un autre formateur connecté
+     * dans ce navigateur (poste partagé) repart d'un cache vide : sans cela, ses vues qui lisent aussi le cache (la
+     * recherche des parcours orphelins, une lecture hors ligne) montreraient les données du précédent. Le serveur,
+     * lui, ne rend jamais à un formateur que les siennes. `id` : l'identifiant du formateur connecté.
+     */
+    retenirProprietaireCache(id) {
+        if (!id) return;
+        const CLE = 'xedu_proprietaire_du_cache';
+        let avant = null;
+        try { avant = localStorage.getItem(CLE); } catch (_) { return; }
+        if (avant === String(id)) return;
+        Cache.keys().forEach(k => Cache.remove(k));
+        try { localStorage.setItem(CLE, String(id)); } catch (_) { /* lecture seule */ }
+    },
+
+    /**
      * Symétrique de setOwnerSession(), à appeler à la déconnexion : sans elle,
      * le jeton persisté resterait lisible et le provider continuerait de
      * filtrer sur l'owner_id d'un formateur déconnecté.

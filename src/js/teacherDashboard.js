@@ -21,8 +21,9 @@ class TeacherDashboard {
     }
 
     async init() {    
-        // Afficher le nom du formateur
-        this.displayTeacherName();
+        // Afficher le nom du formateur (attendu : sur un serveur XEdu, il vide le cache d'un autre formateur avant que
+        // cette page ne le lise)
+        await this.displayTeacherName();
 
         // Indicateur de connexion au storage
         this.updateStorageIndicator();
@@ -210,7 +211,10 @@ class TeacherDashboard {
                 window.location.replace((window.BASE || '') + '/src/html/teacher-login.html');
                 return;
             }
-            if (moi && moi.login) sessionStorage.setItem('teacher_name', moi.login);
+            if (moi && moi.login) {
+                sessionStorage.setItem('teacher_name', moi.login);
+                storage.retenirProprietaireCache('xedu:' + (moi.idGithub || moi.login));
+            }
         }
         const display = document.getElementById('teacher-name-display');
         if (display) {

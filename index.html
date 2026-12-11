@@ -44,6 +44,11 @@
       if (slug && token) {
         // Déjà authentifié → rediriger vers le 1er chapitre (évite boucle 404)
         window.location.replace(BASE + '/parcours/src/chapter_template.html?parcours=' + slug + '&chapitre=1');
+      } else if (new URLSearchParams(window.location.search).get('formateur')) {
+        // Le lien d'un formateur (serveur XEdu, 09/12/2026) : …/?formateur=<son nom GitHub> mène à ses parcours,
+        // avant le dernier parcours retenu par ce navigateur.
+        window.location.replace(BASE + '/src/html/login.html?formateur='
+          + encodeURIComponent(new URLSearchParams(window.location.search).get('formateur')));
       } else if (slug) {
         window.location.replace(BASE + '/src/html/login.html?parcours=' + slug);
       } else {

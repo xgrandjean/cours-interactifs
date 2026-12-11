@@ -101,6 +101,8 @@
 
         const params   = new URLSearchParams(window.location.search);
         const slug     = params.get('parcours') || '';
+        // Le lien d'un formateur (serveur XEdu, 09/12/2026) : ?formateur=<son nom GitHub> → ses parcours en ligne.
+        const formateurLien = (params.get('formateur') || '').trim();
         const tokenVal = params.get('token') || '';
         const error    = params.get('error') || '';
 
@@ -153,7 +155,7 @@
         // et la connexion directe (lien avec jeton, favori) les refuse en le disant. Rempli dès
         // que cours.json est lu ; sans lui (lecture trop lente), rien n'est refusé ici.
         const slugsArchives = new Set();
-        const MSG_ARCHIVE = '📦 Ce parcours est archivé : il n\'est plus ouvert aux élèves.\nDemandez à votre professeur le parcours de cette année.';
+        const MSG_ARCHIVE = '📦 Ce parcours est archivé : il n\'est plus ouvert aux élèves.\nDemandez à votre formateur le parcours de cette année.';
 
         // ── Helper : tente la connexion pour un (slug, token) ─────
         async function tryLogin(slug, token) {
@@ -174,7 +176,7 @@
                     const result = await provider.eleveMoi(slug, token);
                     found = result.found ? { id: token, name: result.name } : null;
                 } catch (e) {
-                    if (e && e.code === 'PARCOURS_INTROUVABLE') { showError('Ce parcours n\'est pas publié sur ce site.\nVérifiez le lien donné par votre professeur.'); return; }
+                    if (e && e.code === 'PARCOURS_INTROUVABLE') { showError('Ce parcours n\'est pas publié sur ce site.\nVérifiez le lien donné par votre formateur.'); return; }
                     console.error('[login] serveur XEdu injoignable :', e && e.message);
                     showError('Service momentanément indisponible. Réessayez dans quelques instants.');
                     return;
@@ -243,12 +245,9 @@
                 showError(error);
             }
 
-            // ── Labels des parcours fictifs  ────────────────────────────────
-            const labels = {
-                'nsi-term': 'NSI — Terminale',
-                'math-2de': 'Mathématiques — Seconde',
-                'snt-1ere': 'SNT — Première',
-            };
+            // Plus de parcours fictifs en secours (09/12/2026) : une liste d'exemples qui ne mènent à rien
+            // faisait croire que les parcours publiés manquaient.
+            const labels = {};
 
             // ── Remplacer le formulaire pour supprimer les listeners
             //    de dataStorage.js (qui utilise Parcours.slug = vide) ──
@@ -278,7 +277,9 @@
                 const token = tokenInput2.value.trim();
 
                 if (!selectedSlug) {
-                    showError('Veuillez choisir un parcours.');
+                    showError(selector && selector.style.display !== 'none'
+                        ? 'Veuillez choisir un parcours.'
+                        : 'Ouvrez le lien de votre parcours donné par votre formateur.');
                     return;
                 }
                 if (!token) {
@@ -312,13 +313,16 @@
                     // nameEl.textContent = 'Parcours : ' + (labels[slug] || slug);
                 }
 
-                // Afficher le sélecteur pour permettre de changer de parcours
-                if (selector) selector.style.display = 'block';
+                // Le sélecteur ne s'affiche que s'il a des parcours à proposer : le lien donne déjà le
+                // parcours, et un serveur XEdu ne livre pas le catalogue avant la connexion (liste vide
+                // qui faisait croire qu'il fallait choisir, 09/12/2026).
+                const enLigne = (data && Array.isArray(data.parcours)) ? Parcours.parcoursEnLigne(data.parcours) : [];
+                if (selector) selector.style.display = enLigne.length ? 'block' : 'none';
 
-                if (data && Array.isArray(data.parcours)) {
+                if (enLigne.length) {
                     // Garder l'option vide
                     selectEl2.innerHTML = '<option value="">— Changer de parcours —</option>';
-                    Parcours.trierParcours(Parcours.parcoursEnLigne(data.parcours), p => labels[p.slug] || p.label || p.slug).forEach(p => {
+                    Parcours.trierParcours(enLigne, p => labels[p.slug] || p.label || p.slug).forEach(p => {
                         const opt = document.createElement('option');
                         opt.value = p.slug;
                         opt.textContent = labels[p.slug] || p.label || p.slug;
@@ -342,24 +346,45 @@
             }
 
             // ── CAS 2 : aucun parcours → sélecteur ─────────────────
-            if (selector) selector.style.display = 'block';
             if (nameEl) nameEl.textContent = '';
+            const remplir = (liste) => liste.forEach(p => {
+                const opt = document.createElement('option');
+                opt.value = p.slug;
+                opt.textContent = labels[p.slug] || p.label || p.slug;
+                selectEl2.appendChild(opt);
+            });
 
-            if (data && Array.isArray(data.parcours)) {
-                Parcours.trierParcours(Parcours.parcoursEnLigne(data.parcours), p => labels[p.slug] || p.label || p.slug).forEach(p => {
-                    const opt = document.createElement('option');
-                    opt.value = p.slug;
-                    opt.textContent = labels[p.slug] || p.label || p.slug;
-                    selectEl2.appendChild(opt);
-                });
+            // Le lien d'un formateur, sur un serveur XEdu (qui ne livre pas le catalogue avant la connexion) :
+            // ses parcours en ligne, et seulement les siens.
+            try { await storage.init(); } catch (_) {}
+            const provider = window._storageProvider;
+            if (formateurLien && window._storageBackend === 'xedu' && provider && provider.parcoursDuFormateur) {
+                let liste = null;
+                try {
+                    liste = await provider.parcoursDuFormateur(formateurLien);
+                } catch (e) {
+                    showError(e && e.code === 'FORMATEUR_INCONNU'
+                        ? 'Ce formateur n\'est pas connu de ce site.\nVérifiez le lien donné par votre formateur.'
+                        : 'Service momentanément indisponible. Réessayez dans quelques instants.');
+                    return;
+                }
+                if (!liste.length) { showError('Ce formateur n\'a aucun parcours ouvert sur ce site pour le moment.'); return; }
+                if (nameEl) nameEl.textContent = 'Parcours de ' + formateurLien;
+                if (selector) selector.style.display = 'block';
+                remplir(liste);
+                if (liste.length === 1) selectEl2.value = liste[0].slug;
+                return;
+            }
+
+            const enLigne2 = (data && Array.isArray(data.parcours)) ? Parcours.parcoursEnLigne(data.parcours) : [];
+            if (enLigne2.length) {
+                if (selector) selector.style.display = 'block';
+                remplir(Parcours.trierParcours(enLigne2, p => labels[p.slug] || p.label || p.slug));
             } else {
-                console.warn('[Login] Impossible de charger les parcours, fallback statique.');
-                Object.keys(labels).forEach(fallbackSlug => {
-                    const opt = document.createElement('option');
-                    opt.value = fallbackSlug;
-                    opt.textContent = labels[fallbackSlug];
-                    selectEl2.appendChild(opt);
-                });
+                // Ni lien ni catalogue lisible : pas de liste d'exemples, le chemin à suivre.
+                if (selector) selector.style.display = 'none';
+                console.warn('[Login] Impossible de charger les parcours.');
+                showError('Ouvrez le lien de votre parcours donné par votre formateur.');
             }
         });
     })();
