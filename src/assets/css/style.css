@@ -347,6 +347,11 @@ footer {
     margin: 0 1.5rem 1rem 1.5rem;
 }
 
+/* Ouverte, elle se place sous le bandeau, avant l'énoncé (studentWorkEditor.js toggleHint). */
+.question-header + .hint-container {
+    margin: 1rem 1.5rem 0 1.5rem;
+}
+
 .hint-content {
     background: #fef3c7; /* Fond plus foncé pour l'indication */
     border-left: 4px solid #d97706;

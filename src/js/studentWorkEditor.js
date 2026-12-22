@@ -677,6 +677,9 @@ class StudentWorkEditor {
         const hint = document.getElementById(hintId);
         if (hint) {
             const ouvrir = hint.style.display === 'none';
+            // La publication la range sous l'énoncé : après une grande image, elle s'ouvrait hors
+            // de l'écran. Elle passe au-dessus de tout, sous le bandeau du bouton qui l'ouvre.
+            if (ouvrir) hint.closest('.question-section')?.querySelector('.question-header')?.after(hint);
             hint.style.display = ouvrir ? 'block' : 'none';
             // Question masquée par l'Anti-IA : son indication est hors de la page, elle se
             // montre avec l'énoncé (cf. ChapterAntiIA.afficherIndication).
