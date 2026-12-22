@@ -213,7 +213,7 @@ Millionnaire, « Recommencer » repart de la première question, dans le nouvel 
 <h4>⏱️ Durée par question</h4>
 <p>Examen et Millionnaire. En secondes par question, arrondies aux 5 secondes supérieures ; vide ou 0 : pas de
 chronomètre. Le survol du réglage dit la durée totale. Le temps restant
-s'affiche en haut de la page, en orange puis en rouge, et plus grand, vers la fin. L'option 📄 décide du reste :</p>
+s'affiche en haut de la page, en orange, puis en rouge à 15 secondes de la fin et plus grand à 10 secondes. L'option 📄 décide du reste :</p>
 <table class="aide-table">
   <tr><th></th><th>Tout affiché</th><th>📄 Question par question</th></tr>
   <tr><td>Temps</td><td>un seul chronomètre : durée × nombre de questions reçues (30 s pour 20 questions : 10 min)</td><td>la durée, pour chaque question</td></tr>

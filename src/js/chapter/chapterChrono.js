@@ -36,6 +36,10 @@ const ChapterChrono = (() => {
     const MODES = ['exam', 'millionnaire'];
     const ID_BARRE = 'chrono-chapitre';
     const RELEVE_MS = 250;
+
+    /** Fin du temps (demande de l'utilisateur, 22/12/2026) : rouge, puis plus grand. Durées fixes, quelle que soit l'épreuve. */
+    const ROUGE_MS = 15000;
+    const GROSSI_MS = 10000;
     /** Aucune fenêtre ouverte depuis ce temps : toutes les annonces sont lues (celle de la sortie
      *  de page s'ouvre jusqu'à 400 ms après la fermeture de la précédente). */
     const CALME_MS = 900;
@@ -223,7 +227,8 @@ const ChapterChrono = (() => {
         const contenu = texte || `⏱️ ${formater(restantMs)}`;
         if (el.textContent !== contenu) el.textContent = contenu;
         const part = texte ? 1 : restantMs / totalMs;
-        el.classList.toggle('chrono-fin', part <= 0.1 || (!texte && restantMs <= 5000));
+        el.classList.toggle('chrono-fin', !texte && restantMs <= ROUGE_MS);
+        el.classList.toggle('chrono-grossi', !texte && restantMs <= GROSSI_MS);
         el.classList.toggle('chrono-bientot', part <= 0.25);
     }
 

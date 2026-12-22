@@ -869,9 +869,10 @@
 
 .chrono-chapitre.chrono-bientot { background: #b45309; }
 
-/* Fin du temps : il passe au rouge et grossit. Par une échelle, pour que la page ne bouge pas ; elle tient dans la
+/* Fin du temps : il passe au rouge, puis grossit (seuils : chapterChrono.js). Par une échelle, pour que la page ne bouge pas ; elle tient dans la
    marge du dessous et au bord de l'écran. */
-.chrono-chapitre.chrono-fin { background: #b91c1c; transform: scale(1.5); }
+.chrono-chapitre.chrono-fin { background: #b91c1c; }
+.chrono-chapitre.chrono-grossi { transform: scale(1.5); }
 
 @media (prefers-reduced-motion: reduce) { .chrono-chapitre { transition: none; } }
 
