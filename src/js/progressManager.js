@@ -861,6 +861,8 @@ function initChapter(chapterConfig, jeton) {
     // 🚪 Sortie de page (chapter/chapterSortiePage.js) : figée pour que qui a commencé sans
     // être prévenu ne soit pas pris en cours de route. null = inactive.
     frozenSortiePage: chapterConfig.sortiePage === true ? true : null,
+    // ⏱️ Durée totale en minutes (chapter/chapterChrono.js). null = pas de chronomètre.
+    frozenDureeMinutes: dureeAFiger(chapterConfig),
     // Questions tirées pour cet apprenant (null = toutes) : voir tirerQuestions.
     questionsTirees,
     // 📌 La version du chapitre que cette copie suivra toujours (noterVersionPubliee, lot 3, 04/12/2026).
@@ -1462,6 +1464,8 @@ function setSubmissionStatus(chapter, statut) {
             break;
 
         case 'not_submitted':
+            // ⏱️ Copie rouverte par le formateur : un temps neuf, sinon elle repartirait aussitôt.
+            oublierChrono(chapter);
             chapter.submittedAt = null;
             chapter.validatedAt = null;
             chapter.revisionRequestedAt = null;
@@ -1575,6 +1579,8 @@ function gelerContexteChapitre(chapter, config, jeton) {
     chapter.frozenNotePlancher     = config.notePlancher ?? null;
     chapter.frozenNoteRetenue      = config.noteRetenue || null;
     chapter.frozenSortiePage       = config.sortiePage === true ? true : null;
+    chapter.frozenDureeMinutes     = dureeAFiger(config);
+    oublierChrono(chapter);
     // Le tirage se fait ici pour une entrée créée d'avance (unlockNextChapter, geste du
     // formateur) : au vrai premier accès, avec la config effective. Les questions non tirées
     // créées d'avance sont retirées, les compteurs recomptés.
@@ -1584,6 +1590,20 @@ function gelerContexteChapitre(chapter, config, jeton) {
     chapter.questionsTirees        = tirerQuestions(config);
     appliquerTirage(chapter, config);
     chapter.frozenAt               = new Date().toISOString();
+}
+
+/** ⏱️ La durée à figer (chapter_config.dureeMinutes), en minutes entières, 600 au plus ; null hors
+ *  Examen et Millionnaire, ou sans durée. */
+function dureeAFiger(config) {
+    const mode = config.chapterMode || (config.examMode ? 'exam' : 'normal');
+    const minutes = Math.min(600, Math.floor(Number(config.dureeMinutes)));
+    return ['exam', 'millionnaire'].includes(mode) && minutes > 0 ? minutes : null;
+}
+
+/** ⏱️ Le chronomètre repartira de zéro (instants et ordre figé, chapter/chapterChrono.js). */
+function oublierChrono(chapter) {
+    delete chapter.chrono;
+    delete chapter.ordreQuestions;
 }
 
 /**
@@ -1600,6 +1620,8 @@ function degelerContexteChapitre(chapter) {
     chapter.frozenNotePlancher     = null;
     chapter.frozenNoteRetenue      = null;
     chapter.frozenSortiePage       = null;
+    chapter.frozenDureeMinutes     = null;
+    oublierChrono(chapter);
     chapter.questionsTirees        = null;   // le tirage se fera au vrai premier accès
     chapter.versionChapitre        = null;   // la version aussi (noterVersionPubliee)
     chapter.frozenAt               = null;

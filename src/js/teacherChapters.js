@@ -101,7 +101,7 @@ class TeacherChapters {
                     // Décoché par défaut, car ça change toute l'expérience de l'apprenant.
                     cle: 'questionParQuestion',
                     libelle: '📄 Question par question',
-                    aide: 'Une seule question affichée à la fois, avec navigation libre dans les deux sens. Les blocs de cours comptent comme des étapes.',
+                    aide: 'Une seule question affichée à la fois, avec navigation libre dans les deux sens (sans retour en arrière si une durée ⏱️ est fixée). Les blocs de cours comptent comme des étapes.',
                     proposable: ['exam', 'blind', 'millionnaire', 'entrainement'].includes(chapterMode),
                     actif: config.questionParQuestion === true
                 },
@@ -139,6 +139,16 @@ class TeacherChapters {
                     aide: `Coché : quitter la page (autre onglet, autre fenêtre, autre application) est interdit et enregistré. L'apprenant est prévenu, à l'ouverture et à chaque retour, que c'est interdit et sanctionné, sans montant. À la correction, ${Bareme.PENALITE_SORTIE_PAGE} pt par sortie sont proposés par défaut dans le bonus/pénalité, avec l'heure et la durée de chaque sortie ; vous les modifiez à votre guise. Figé pour chaque apprenant à son premier démarrage.`,
                     proposable: ['exam', 'blind', 'millionnaire'].includes(chapterMode),
                     actif: config.sortiePage === true
+                },
+                // ⏱️ Examen et Millionnaire : durée totale, en minutes (chapter/chapterChrono.js). Tout
+                // affiché : un chronomètre global ; question par question : la durée partagée.
+                {
+                    cle: 'dureeMinutes',
+                    libelle: '⏱️ Durée totale',
+                    aide: "En minutes. Vide : pas de chronomètre. Tout affiché : un seul chronomètre pour le chapitre ; à la fin, la copie est rendue automatiquement. Question par question : la durée est partagée entre les questions, arrondie aux 5 secondes supérieures, sans retour en arrière ; les questions ouvertes ne sont pas chronométrées. Le temps court même page fermée. Figé pour chaque apprenant à son premier démarrage.",
+                    proposable: ['exam', 'millionnaire'].includes(chapterMode),
+                    nombre: { min: 0, max: 600, step: 1, suffixe: 'min' },
+                    valeur: Math.floor(Number(config.dureeMinutes)) || ''
                 },
                 // 🎯 Examen, Blind et Millionnaire : x questions tirées au hasard parmi les y du
                 // chapitre, au premier démarrage de chaque apprenant, figées ensuite (cf.

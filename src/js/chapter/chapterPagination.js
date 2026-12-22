@@ -7,7 +7,9 @@
 // Un écran = un élément : les blocs de cours sont des étapes comme les questions,
 // sinon un long cours resterait affiché au-dessus de chaque question.
 //
-// Navigation libre dans les deux sens : aucune étape ne verrouille la suivante.
+// Navigation libre dans les deux sens : aucune étape ne verrouille la suivante — SAUF avec une
+// durée ⏱️ (ChapterChrono.sansRetour) : on avance d'une étape à la fois, sans revenir, et l'étape en
+// cours est lue dans la copie au lieu d'être déduite des réponses.
 // Rien n'est mémorisé — à l'ouverture on se place sur la première étape non faite,
 // ce qui est déduit des réponses déjà enregistrées et non d'un avancement stocké.
 //
@@ -59,7 +61,8 @@ const ChapterPagination = {
         document.querySelector('.chapter-content')?.classList.add('mode-pagine');
         this._construireBarre();
         this._brancherClavier();
-        this.aller(this._premiereEtapeAFaire());
+        if (window.ChapterChrono?.sansRetour()) this._placer(ChapterChrono.rangEnCours(this.etapes));
+        else this._placer(this._premiereEtapeAFaire());
 
         console.log(`[Pagination] ${this.etapes.length} étape(s)`);
         return true;
@@ -134,6 +137,22 @@ const ChapterPagination = {
 
     aller(cible) {
         if (!this.etapes.length) return;
+        if (window.ChapterChrono?.sansRetour()) {
+            if (cible <= this.index || this.index >= this.etapes.length - 1) return;
+            if (ChapterChrono.quitter(this.etapes[this.index])) this.avancer();
+            return;
+        }
+        this._placer(cible);
+    },
+
+    /** L'étape suivante, sans condition (fin du temps d'une question : ChapterChrono). */
+    avancer() {
+        this._placer(this.index + 1);
+        window.ChapterChrono?.entrer(this.etapes[this.index]);
+    },
+
+    _placer(cible) {
+        if (!this.etapes.length) return;
 
         this.index = Math.max(0, Math.min(cible, this.etapes.length - 1));
 
@@ -146,7 +165,11 @@ const ChapterPagination = {
 
         const precedent = document.getElementById('pagination-precedent');
         const suivant   = document.getElementById('pagination-suivant');
-        if (precedent) precedent.disabled = this.index === 0;
+        if (precedent) {
+            precedent.disabled = this.index === 0;
+            // Masqué et non retiré : la position reste centrée.
+            precedent.style.visibility = window.ChapterChrono?.sansRetour() ? 'hidden' : '';
+        }
         if (suivant)   suivant.disabled   = this.index === this.etapes.length - 1;
 
         this.etapes[this.index].scrollIntoView({ block: 'start', behavior: 'auto' });

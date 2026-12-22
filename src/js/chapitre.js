@@ -284,7 +284,10 @@ async function reinitialiserTentativeMillionnaire() {
     const aDesReponses = Object.entries(chapitre.questions)
         .some(([id, donnees]) => !id.startsWith('course_') && donnees?.answered
             && ChapterSubmission._typeCorrection(id) !== 'manuel');
-    if (!aDesReponses) return false;
+    // ⏱️ Chronométré, une tentative commence au départ du temps : sans cela, recharger la première
+    // question rendrait du temps. Temps global fini entre-temps : on garde tout, la copie va être rendue.
+    if (window.ChapterChrono?.globalEcoule()) return false;
+    if (!aDesReponses && !window.ChapterChrono?.aCommence()) return false;
 
     await ChapterSubmission._resetAutoQuestions();
     return true;
@@ -617,12 +620,20 @@ async function initChapterPage() {
     window.ChapterPagination?.init();
     window.ChapterOrdre?.reveler();
 
-    avertirMillionnaire(tentativeReinitialisee);
-    avertirNotation();
+    // ⏱️ Temps global écoulé pendant l'absence : la copie est rendue dès les réponses remises dans la
+    //    page (reponsesRestaurees), plus rien à annoncer.
+    const tempsEcoule = window.ChapterChrono?.globalEcoule() === true;
+    if (!tempsEcoule) {
+        avertirMillionnaire(tentativeReinitialisee);
+        avertirNotation();
+    }
     // 🚪 Sortie de page (Examen, Blind, Millionnaire) : les sorties de la page sont
     //    enregistrées et coûtent des points (cf. chapter/chapterSortiePage.js). Son annonce
     //    attend que la fenêtre Millionnaire soit fermée.
-    window.ChapterSortiePage?.init();
+    if (!tempsEcoule) window.ChapterSortiePage?.init();
+    // ⏱️ Durée (Examen, Millionnaire) : annoncée en dernier, le temps part à la fermeture de la
+    //    dernière fenêtre (chapter/chapterChrono.js).
+    window.ChapterChrono?.init();
 
     ChapterUI.initializeStats();
     ChapterUI.applyChapterMode();
@@ -632,6 +643,7 @@ async function initChapterPage() {
     setTimeout(() => {
         ChapterUI.updateSubmitButton();
         ChapterUI.restoreAllAnswers();
+        window.ChapterChrono?.reponsesRestaurees();
         // ✎ La coche « Aperçu formaté » des réponses texte long (core/reponseFormatee.js), après
         //    la restauration : l'aperçu se rend depuis la réponse restaurée.
         window.ReponseFormatee?.equiperPage();

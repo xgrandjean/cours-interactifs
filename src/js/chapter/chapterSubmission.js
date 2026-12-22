@@ -19,7 +19,19 @@ const ChapterSubmission = {
     //   await this._confirmModal("message") → true/false
     //   await this._alertModal("message")   → undefined
 
+    // ⏱️ Fin du temps (chapter/chapterChrono.js) : `_renduAutomatique` fait répondre « oui » à toute
+    // confirmation, et `_fermerFenetre` ferme celle qui est à l'écran EN LUI RÉPONDANT — la
+    // retirer de la page laisserait le rendu commencé attendre pour toujours.
+    _renduAutomatique: false,
+    _repondreFenetre: null,
+
+    _fermerFenetre(reponse) {
+        this._repondreFenetre?.(reponse);
+        document.getElementById('_native-dialog-overlay')?.remove();
+    },
+
     _confirmModal(message) {
+        if (this._renduAutomatique) return Promise.resolve(true);
         // Supprimer tout modal existant
         document.getElementById('_native-dialog-overlay')?.remove();
 
@@ -42,7 +54,8 @@ const ChapterSubmission = {
             overlay.appendChild(box);
             document.body.appendChild(overlay);
 
-            const cleanup = (result) => { overlay.remove(); resolve(result); };
+            const cleanup = (result) => { overlay.remove(); this._repondreFenetre = null; resolve(result); };
+            this._repondreFenetre = cleanup;
 
             box.querySelector('#_dlg_ok').onclick     = () => cleanup(true);
             box.querySelector('#_dlg_cancel').onclick = () => cleanup(false);
@@ -73,7 +86,8 @@ const ChapterSubmission = {
             overlay.appendChild(box);
             document.body.appendChild(overlay);
 
-            const cleanup = () => { overlay.remove(); resolve(); };
+            const cleanup = () => { overlay.remove(); this._repondreFenetre = null; resolve(); };
+            this._repondreFenetre = cleanup;
 
             box.querySelector('#_dlg_ok').onclick = cleanup;
             overlay.addEventListener('click', (e) => { if (e.target === overlay) cleanup(); });
@@ -253,6 +267,21 @@ const ChapterSubmission = {
         }
     },
 
+    /** ⏱️ Rend la copie sans rien demander, même si une fenêtre ou un rendu est en cours. */
+    async rendreAutomatiquement() {
+        this._renduAutomatique = true;
+        try {
+            document.getElementById('millionnaire-choice-modal')?.remove();
+            this._fermerFenetre(true);   // « oui » à une confirmation de rendu déjà ouverte
+            // Un rendu déjà lancé par l'apprenant va à son terme : jamais deux en même temps.
+            while (this._rendreEnCours) await new Promise(r => setTimeout(r, 50));
+            const statut = ChapterSession.progress?.chapters?.[ChapterSession.chapterId]?.submissionStatus || 'not_submitted';
+            if (statut === 'not_submitted') await this.handleSubmitChapter();
+        } finally {
+            this._renduAutomatique = false;
+        }
+    },
+
     async _rendreChapitre() {
         const chapterConfig = window.currentChapterConfig ||
                               window.chaptersIndex?.chapters?.find(ch => ch.id == ChapterSession.chapterId);
@@ -413,7 +442,8 @@ const ChapterSubmission = {
         this.lockChapterAfterSubmission();
         ChapterUI.updateSubmitButton();
         ChapterUI.updateAllProgressIndicators();
-        await this._alertModal('✅ Votre copie a été rendue avec succès !');
+        // ⏱️ Rendue par le chronomètre : c'est lui qui le dit.
+        if (!this._renduAutomatique) await this._alertModal('✅ Votre copie a été rendue avec succès !');
     },
 
     // ── Validation définitive du mode Blind (soumission au formateur) ────────
@@ -540,6 +570,9 @@ const ChapterSubmission = {
         // Réinitialiser les indicateurs
         chapter.completionPercent = 0;
         delete chapter.finalScore;
+        // ⏱️ Nouvelle tentative : chronomètre à neuf, et ordre à retirer au sort.
+        delete chapter.chrono;
+        delete chapter.ordreQuestions;
 
         // Sauvegarder
         const pm = getProgressManager();

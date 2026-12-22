@@ -14,6 +14,10 @@
 // repart de zéro au retour sur le chapitre, donc plus rien n'est répondu et le
 // tirage porte sur l'ensemble.
 //
+// Exception : question par question avec une durée ⏱️ (ChapterChrono.sansRetour). On ne revient pas
+// en arrière : l'ordre est tiré une fois, gardé dans la copie (chapter.ordreQuestions) et repris au
+// rechargement. « Recommencer » l'efface, donc le retire.
+//
 // Les blocs de cours ne bougent pas : seules les questions permutent entre elles,
 // dans les emplacements qu'elles occupaient.
 // ============================================================================
@@ -71,11 +75,25 @@ const ChapterOrdre = {
         const sections = [...document.querySelectorAll('.question-section')];
         if (sections.length < 2) return false;
 
-        const nouvelOrdre = this._ordonner(sections);
+        const nouvelOrdre = this._ordreFige(sections) || this._ordonner(sections);
+        if (window.ChapterChrono?.sansRetour()) {
+            // Enregistré avec le départ du chronomètre.
+            ChapterSession.progress.chapters[ChapterSession.chapterId].ordreQuestions =
+                nouvelOrdre.map(section => section.dataset.questionId);
+        }
         this._replacer(sections, nouvelOrdre);
 
         console.log(`[Ordre] ${sections.length} question(s) réordonnée(s) — mode ${this.mode()}`);
         return true;
+    },
+
+    /** L'ordre gardé dans la copie, s'il vaut encore pour exactement ces questions. */
+    _ordreFige(sections) {
+        if (!window.ChapterChrono?.sansRetour()) return null;
+        const ordre = ChapterSession.progress?.chapters?.[ChapterSession.chapterId]?.ordreQuestions;
+        if (!Array.isArray(ordre) || ordre.length !== sections.length) return null;
+        const range = ordre.map(id => sections.find(section => section.dataset.questionId === String(id)));
+        return range.every(Boolean) ? range : null;
     },
 
     /** Répondues d'abord (par date de réponse), puis les autres mélangées. */

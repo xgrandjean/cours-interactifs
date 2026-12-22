@@ -835,6 +835,36 @@
     display: none !important;
 }
 
+/* ⏱️ Temps restant (chapter/chapterChrono.js) : collé en haut, comme la pagination en bas. */
+.chrono-chapitre {
+    position: sticky;
+    top: 0.5rem;
+    z-index: 30;
+    width: fit-content;
+    margin: 0 0 1rem auto;
+    padding: 0.4rem 0.9rem;
+    border-radius: 999px;
+    background: #2c3e50;
+    color: white;
+    font-size: 1.05rem;
+    font-weight: 700;
+    font-variant-numeric: tabular-nums;
+    box-shadow: 0 2px 8px rgba(0,0,0,0.2);
+}
+
+.chrono-chapitre.chrono-bientot { background: #b45309; }
+.chrono-chapitre.chrono-fin { background: #b91c1c; }
+
+/* Le défilement vers une étape ne la glisse pas sous le temps restant. */
+.chrono-actif .question-section,
+.chrono-actif .course-content { scroll-margin-top: 3.5rem; }
+
+/* Annonce encore ouverte : les questions ne se lisent pas avant le départ du temps. */
+.chrono-en-attente .question-section,
+.chrono-en-attente .course-content { visibility: hidden; }
+
+@media print { .chrono-chapitre { display: none; } }
+
 .pagination-barre {
     position: sticky;
     bottom: 0;
