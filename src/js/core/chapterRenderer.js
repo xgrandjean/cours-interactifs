@@ -149,7 +149,7 @@ export class ChapterRenderer {
         // ── ⏱️ Épreuve chronométrée : sa durée, avant d'ouvrir (chapter/chapterChrono.js) ──
         const dureeEl = document.getElementById(`chapter-duree-${chapterId}`);
         if (dureeEl) {
-            const duree = window.ChapterChrono?.libelleCarte(chapterProgress, chapterConfig) || '';
+            const duree = window.ChapterChrono?.libelleCarte(chapterProgress, chapterConfig, jeton) || '';
             dureeEl.textContent = duree;
             dureeEl.hidden = !duree;
         }

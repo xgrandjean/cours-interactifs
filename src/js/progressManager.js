@@ -861,8 +861,8 @@ function initChapter(chapterConfig, jeton) {
     // 🚪 Sortie de page (chapter/chapterSortiePage.js) : figée pour que qui a commencé sans
     // être prévenu ne soit pas pris en cours de route. null = inactive.
     frozenSortiePage: chapterConfig.sortiePage === true ? true : null,
-    // ⏱️ Durée totale en minutes (chapter/chapterChrono.js). null = pas de chronomètre.
-    frozenDureeMinutes: dureeAFiger(chapterConfig),
+    // ⏱️ Secondes par question (chapter/chapterChrono.js). null = pas de chronomètre.
+    frozenDureeQuestion: dureeAFiger(chapterConfig, jeton),
     // Questions tirées pour cet apprenant (null = toutes) : voir tirerQuestions.
     questionsTirees,
     // 📌 La version du chapitre que cette copie suivra toujours (noterVersionPubliee, lot 3, 04/12/2026).
@@ -1579,7 +1579,7 @@ function gelerContexteChapitre(chapter, config, jeton) {
     chapter.frozenNotePlancher     = config.notePlancher ?? null;
     chapter.frozenNoteRetenue      = config.noteRetenue || null;
     chapter.frozenSortiePage       = config.sortiePage === true ? true : null;
-    chapter.frozenDureeMinutes     = dureeAFiger(config);
+    chapter.frozenDureeQuestion    = dureeAFiger(config, jeton);
     oublierChrono(chapter);
     // Le tirage se fait ici pour une entrée créée d'avance (unlockNextChapter, geste du
     // formateur) : au vrai premier accès, avec la config effective. Les questions non tirées
@@ -1592,12 +1592,15 @@ function gelerContexteChapitre(chapter, config, jeton) {
     chapter.frozenAt               = new Date().toISOString();
 }
 
-/** ⏱️ La durée à figer (chapter_config.dureeMinutes), en minutes entières, 600 au plus ; null hors
- *  Examen et Millionnaire, ou sans durée. */
-function dureeAFiger(config) {
+/** ⏱️ La durée PAR QUESTION à figer, en secondes : celle de l'apprenant (chapter_config.dureesEleves[jeton],
+ *  posée par XPro ; 0 = pas de chronomètre pour lui), sinon celle du chapitre (dureeQuestion). Arrondie aux
+ *  5 secondes supérieures, 3600 au plus ; null hors Examen et Millionnaire, ou sans durée. */
+function dureeAFiger(config, jeton) {
     const mode = config.chapterMode || (config.examMode ? 'exam' : 'normal');
-    const minutes = Math.min(600, Math.floor(Number(config.dureeMinutes)));
-    return ['exam', 'millionnaire'].includes(mode) && minutes > 0 ? minutes : null;
+    const propres = config.dureesEleves;
+    const voulue = jeton && propres && Object.prototype.hasOwnProperty.call(propres, jeton) ? propres[jeton] : config.dureeQuestion;
+    const secondes = Math.min(3600, Math.ceil(Number(voulue) / 5) * 5);
+    return ['exam', 'millionnaire'].includes(mode) && secondes > 0 ? secondes : null;
 }
 
 /** ⏱️ Le chronomètre repartira de zéro (instants et ordre figé, chapter/chapterChrono.js). */
@@ -1620,7 +1623,7 @@ function degelerContexteChapitre(chapter) {
     chapter.frozenNotePlancher     = null;
     chapter.frozenNoteRetenue      = null;
     chapter.frozenSortiePage       = null;
-    chapter.frozenDureeMinutes     = null;
+    chapter.frozenDureeQuestion    = null;
     oublierChrono(chapter);
     chapter.questionsTirees        = null;   // le tirage se fera au vrai premier accès
     chapter.versionChapitre        = null;   // la version aussi (noterVersionPubliee)

@@ -1,17 +1,19 @@
 // ============================================================================
-// CHAPTER CHRONO - Option « ⏱️ Durée totale »
+// CHAPTER CHRONO - Option « ⏱️ Durée par question »
 // ============================================================================
-// Option d'un chapitre (chapter_config.dureeMinutes, en minutes, réglée sur la carte du site ou
+// Option d'un chapitre (chapter_config.dureeQuestion, en SECONDES PAR QUESTION, réglée sur la carte du site ou
 // dans la colonne 25 de « Gestion des chapitres » de XPro), en Examen et Millionnaire, FIGÉE
-// pour chaque apprenant à son premier démarrage (frozenDureeMinutes, progressManager.js). Vide
+// pour chaque apprenant à son premier démarrage (frozenDureeQuestion, progressManager.js ; un apprenant
+// peut avoir la sienne, dureesEleves[jeton], posée par XPro). Vide
 // ou 0 : pas de chronomètre, et rien ne change. Règles : docs/etude-chronometre-examen.md (XPro).
 //
 // Décisions de l'utilisateur (22/12/2026) :
-//   - TOUT AFFICHÉ : un seul chronomètre, quel que soit le type des questions. À la fin, la copie
+//   - TOUT AFFICHÉ : un seul chronomètre, durée × nombre de questions reçues (tirage 🎯 compris), quel
+//     que soit leur type. À la fin, la copie
 //     est rendue d'office avec ce qui est saisi, sans confirmation ;
-//   - 📄 QUESTION PAR QUESTION : durée ÷ nombre de questions reçues (tirage 🎯 compris), arrondie aux
-//     5 secondes SUPÉRIEURES. Aucun retour en arrière. Les questions ouvertes (texte long) ne sont
-//     jamais chronométrées, mais comptent dans le nombre ; les cours, ni l'un ni l'autre ;
+//   - 📄 QUESTION PAR QUESTION : la durée, pour chacune. Aucun retour en arrière. Les questions
+//     ouvertes (texte long) ne sont jamais chronométrées ; les cours non plus ;
+//   - la durée est arrondie aux 5 secondes SUPÉRIEURES (dureeAFiger, progressManager.js) ;
 //   - fin du temps d'une question : en Examen la saisie est gardée et on passe à la suivante (après
 //     la dernière étape, la copie est rendue) ; en Millionnaire, comme une mauvaise réponse ;
 //   - le temps court page fermée. Recommencer (Millionnaire) remet le chronomètre à neuf.
@@ -33,7 +35,6 @@ const ChapterChrono = (() => {
 
     const MODES = ['exam', 'millionnaire'];
     const ID_BARRE = 'chrono-chapitre';
-    const PAS_ARRONDI_S = 5;
     const RELEVE_MS = 250;
     /** Aucune fenêtre ouverte depuis ce temps : toutes les annonces sont lues (celle de la sortie
      *  de page s'ouvre jusqu'à 400 ms après la fermeture de la précédente). */
@@ -57,12 +58,6 @@ const ChapterChrono = (() => {
     // CALCULS
     // ------------------------------------------------------------------------
 
-    function secondesParQuestion(dureeMinutes, nombre) {
-        if (!(dureeMinutes > 0) || !(nombre > 0)) return 0;
-        // Le 1e-9 absorbe les restes de division (un 20 s calculé 20,000000001 resterait 20).
-        return Math.ceil(dureeMinutes * 60 / nombre / PAS_ARRONDI_S - 1e-9) * PAS_ARRONDI_S;
-    }
-
     function formater(ms) {
         const s = Math.max(0, Math.ceil(ms / 1000));
         const deux = n => String(n).padStart(2, '0');
@@ -81,33 +76,54 @@ const ChapterChrono = (() => {
         return Math.max(heure, base.heure + (c - base.compteur));
     }
 
+    /** Abrégé : les cartes sont étroites. */
+    function court(secondes) { return enClair(secondes).replace(/minutes?/, 'min').replace('secondes', 's'); }
+
+    /** Ce qui sera chronométré : celles qu'il reçoit s'il a commencé, sinon le chapitre et son tirage 🎯. */
+    function compter(config, progression) {
+        const valide = window.isQuestionValid || (() => true);
+        const commence = progression?.frozenAt != null;
+        const questions = (commence ? window.ProgressManager.questionsDuChapitre(config, progression) : (config.questions || [])).filter(valide);
+        const tirees = Math.floor(Number(config.nombreQuestions)) || 0;
+        const tirage = !commence && tirees > 0 && tirees < questions.length;
+        const nombre = tirage ? tirees : questions.length;
+        return {
+            nombre, tirage,
+            ouvertes: questions.filter(q => q.type === 'ouverte').length,
+            uneParUne: config.questionParQuestion === true && nombre + (Number(config.courseCount) || 0) >= 2
+        };
+    }
+
     /**
      * La durée, pour la carte du chapitre à l'accueil de l'élève (core/chapterRenderer.js) : celle
-     * figée s'il a commencé, sinon celle du réglage. null : rien à dire (pas de chronomètre, copie
-     * rendue ou renvoyée pour reprise). « Max » n'est écrit que s'il est vrai : question par question, les
-     * questions rédigées ne sont pas chronométrées, et l'arrondi peut dépasser la durée réglée.
+     * figée s'il a commencé, sinon la sienne ou celle du chapitre. null : rien à dire (pas de
+     * chronomètre, copie rendue ou renvoyée pour reprise). « Max » n'est écrit que s'il est vrai :
+     * question par question, les questions rédigées ne sont pas chronométrées.
      */
-    function libelleCarte(progression, config) {
-        const pm = window.ProgressManager;
-        const commence = progression?.frozenAt != null;
-        const minutes = Number(commence ? progression.frozenDureeMinutes : pm?.dureeAFiger?.(config)) || 0;
-        if (!(minutes > 0) || (progression?.submissionStatus || 'not_submitted') !== 'not_submitted') return null;
+    function libelleCarte(progression, config, jeton) {
+        const secondes = Number(progression?.frozenAt != null ? progression.frozenDureeQuestion
+            : window.ProgressManager?.dureeAFiger?.(config, jeton)) || 0;
+        if (!(secondes > 0) || (progression?.submissionStatus || 'not_submitted') !== 'not_submitted') return null;
         const titre = '⏱️ Épreuve chronométrée : ';
-        // Abrégé : la carte est étroite.
-        const court = t => enClair(t).replace(/minutes?/, 'min').replace('secondes', 's');
-        const valide = window.isQuestionValid || (() => true);
-        const questions = (commence ? pm.questionsDuChapitre(config, progression) : (config.questions || [])).filter(valide);
-        const tirees = Math.floor(Number(config.nombreQuestions)) || 0;
-        const nombre = !commence && tirees > 0 ? Math.min(tirees, questions.length) : questions.length;
-        if (config.questionParQuestion !== true || nombre + (Number(config.courseCount) || 0) < 2) {
-            return titre + court(minutes * 60) + ' max';
-        }
-        const secondes = secondesParQuestion(minutes, nombre);
-        const ouvertes = questions.filter(q => q.type === 'ouverte').length;
-        if (!secondes || ouvertes === questions.length) return null;
-        return ouvertes
+        const c = compter(config, progression);
+        if (!c.nombre) return null;
+        if (!c.uneParUne) return `${titre}${court(secondes * c.nombre)} max`;
+        if (c.ouvertes === c.nombre) return null;
+        return c.ouvertes
             ? `${titre}${court(secondes)} par question, hors questions rédigées`
-            : `${titre}${court(secondes * nombre)} max, ${court(secondes)} par question`;
+            : `${titre}${court(secondes * c.nombre)} max, ${court(secondes)} par question`;
+    }
+
+    /** La durée totale, pour la carte du formateur (teacherChapters.js) ; '' sans durée. Même texte que
+     *  l'infobulle de XPro (reglagesChapitres.js, texteDureeTotale). */
+    function libelleTotal(config) {
+        const secondes = window.ProgressManager?.dureeAFiger?.(config);
+        const c = compter(config, null);
+        if (!secondes || !c.nombre) return '';
+        const hors = c.uneParUne && c.ouvertes > 0;
+        const n = hors && !c.tirage ? c.nombre - c.ouvertes : c.nombre;
+        return `Durée totale : ${court(secondes * n) || '0'}${hors && c.tirage ? ' au plus' : ''} (${n} question${n > 1 ? 's' : ''} × ${court(secondes)})`
+            + (hors ? ', questions rédigées non chronométrées' : '');
     }
 
     // ------------------------------------------------------------------------
@@ -128,7 +144,7 @@ const ChapterChrono = (() => {
         const S = window.ChapterSession;
         if (!S || S.entrainement || S.ecritureBloquee) return false;
         const ch = chapitre();
-        if (!ch || !(Number(ch.frozenDureeMinutes) > 0) || !MODES.includes(mode())) return false;
+        if (!ch || !(Number(ch.frozenDureeQuestion) > 0) || !MODES.includes(mode())) return false;
         // Renvoyée pour reprise : le temps est passé, l'apprenant retouche librement.
         if ((ch.submissionStatus || 'not_submitted') !== 'not_submitted') return false;
         return window.currentExamContext?.isChapterLocked !== true;
@@ -145,10 +161,10 @@ const ChapterChrono = (() => {
         return q ? q.type === 'ouverte' : !!section.querySelector('textarea');
     }
 
-    function dureeQuestionMs() {
-        return 1000 * secondesParQuestion(Number(chapitre()?.frozenDureeMinutes),
-            document.querySelectorAll('.question-section').length);
-    }
+    function dureeQuestionMs() { return 1000 * Number(chapitre()?.frozenDureeQuestion); }
+
+    /** Tout affiché : la durée de chaque question que porte la page (les siennes, tirage fait). */
+    function dureeTotaleMs() { return dureeQuestionMs() * document.querySelectorAll('.question-section').length; }
 
     /** null : étape sans limite de temps (question ouverte, cours). */
     function limiteEtape(etape) {
@@ -176,7 +192,7 @@ const ChapterChrono = (() => {
     function globalEcoule() {
         const ch = chapitre();
         if (!estConcerne() || sansRetour() || !ch.chrono?.debut) return false;
-        return maintenant() >= ch.chrono.debut + ch.frozenDureeMinutes * 60000;
+        return maintenant() >= ch.chrono.debut + dureeTotaleMs();
     }
 
     /** Une tentative est-elle entamée, même sans réponse ? (chapitre.js, Millionnaire) */
@@ -227,12 +243,10 @@ const ChapterChrono = (() => {
     }
 
     function annonce() {
-        const ch = chapitre();
-        const minutes = ch.frozenDureeMinutes;
         const suite = '\n\nLe temps continue de courir si vous fermez ou rechargez la page. '
             + 'Il démarre dès que vous fermez cette fenêtre.';
         if (!sansRetour()) {
-            return `⏱️ Chapitre chronométré : ${enClair(minutes * 60)}\n\n`
+            return `⏱️ Chapitre chronométré : ${enClair(dureeTotaleMs() / 1000)}\n\n`
                 + 'Le temps restant est affiché en haut de la page. À la fin, votre copie est rendue '
                 + 'automatiquement, avec ce que vous avez saisi.' + suite;
         }
@@ -381,7 +395,7 @@ const ChapterChrono = (() => {
         if (!ch.chrono?.debut || finEnCours) return;
 
         if (!sansRetour()) {
-            const total = ch.frozenDureeMinutes * 60000;
+            const total = dureeTotaleMs();
             const restant = ch.chrono.debut + total - maintenant();
             afficher(restant, total);
             if (restant <= 0 && pret) rendre();
@@ -413,7 +427,7 @@ const ChapterChrono = (() => {
         if (chapitre().chrono?.debut) { demarrer(); return true; }   // déjà parti : il court
         cacherQuestions(true);
         if (sansRetour()) afficher(dureeQuestionMs(), dureeQuestionMs());
-        else afficher(chapitre().frozenDureeMinutes * 60000, chapitre().frozenDureeMinutes * 60000);
+        else afficher(dureeTotaleMs(), dureeTotaleMs());
         quandToutEstLu(() => {
             ChapterSubmission._alertModal(annonce());
             quandToutEstLu(demarrer);
@@ -423,9 +437,9 @@ const ChapterChrono = (() => {
 
     return {
         MODES,
-        secondesParQuestion,
         formater,
         libelleCarte,
+        libelleTotal,
         estConcerne,
         sansRetour,
         globalEcoule,

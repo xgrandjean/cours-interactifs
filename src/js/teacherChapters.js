@@ -140,15 +140,16 @@ class TeacherChapters {
                     proposable: ['exam', 'blind', 'millionnaire'].includes(chapterMode),
                     actif: config.sortiePage === true
                 },
-                // ⏱️ Examen et Millionnaire : durée totale, en minutes (chapter/chapterChrono.js). Tout
-                // affiché : un chronomètre global ; question par question : la durée partagée.
+                // ⏱️ Examen et Millionnaire : secondes par question (chapter/chapterChrono.js). Tout affiché :
+                // un chronomètre global, durée × questions. La durée totale est dite au survol.
                 {
-                    cle: 'dureeMinutes',
-                    libelle: '⏱️ Durée totale',
-                    aide: "En minutes. Vide : pas de chronomètre. Tout affiché : un seul chronomètre pour le chapitre ; à la fin, la copie est rendue automatiquement. Question par question : la durée est partagée entre les questions, arrondie aux 5 secondes supérieures, sans retour en arrière ; les questions ouvertes ne sont pas chronométrées. Le temps court même page fermée. Figé pour chaque apprenant à son premier démarrage.",
+                    cle: 'dureeQuestion',
+                    libelle: '⏱️ Durée par question',
+                    aide: (total => total ? total + '.\n\n' : '')(window.ChapterChrono?.libelleTotal({ ...chapter, ...config }) || '')
+                        + "En secondes, arrondies aux 5 secondes supérieures. Vide : pas de chronomètre. Tout affiché : un seul chronomètre, la durée multipliée par le nombre de questions ; à la fin, la copie est rendue automatiquement. Question par question : chacune a cette durée, sans retour en arrière ; les questions ouvertes ne sont pas chronométrées. Le temps court même page fermée. Figé pour chaque apprenant à son premier démarrage.",
                     proposable: ['exam', 'millionnaire'].includes(chapterMode),
-                    nombre: { min: 0, max: 600, step: 1, suffixe: 'min' },
-                    valeur: Math.floor(Number(config.dureeMinutes)) || ''
+                    nombre: { min: 0, max: 3600, step: 5, suffixe: 's', auPasSuperieur: true },
+                    valeur: Math.ceil(Number(config.dureeQuestion)) || ''
                 },
                 // 🎯 Examen, Blind et Millionnaire : x questions tirées au hasard parmi les y du
                 // chapitre, au premier démarrage de chaque apprenant, figées ensuite (cf.
@@ -255,7 +256,7 @@ class TeacherChapters {
                                            value="${option.valeur}" aria-label="${this.escapeHtml(option.libelle)}"
                                            ${'' /* onchange et non oninput : render() redessine toute la grille et
                                                    volerait le focus à chaque chiffre tapé. */}
-                                           onchange="dashboard.modules.chapters.basculerOption('${chapter.id}', '${option.cle}', this.value === '' ? null : Math.min(${option.nombre.max}, Math.max(${option.nombre.min}, Number(this.value))))">
+                                           onchange="dashboard.modules.chapters.basculerOption('${chapter.id}', '${option.cle}', this.value === '' ? null : Math.min(${option.nombre.max}, Math.max(${option.nombre.min}, ${option.nombre.auPasSuperieur ? `Math.ceil(this.value / ${option.nombre.step}) * ${option.nombre.step}` : 'Number(this.value)'})))">
                                     <span>${option.nombre.suffixe}</span>
                                 </span>` : option.choix ? `
                                 <select class="carte-option-select"
