@@ -213,7 +213,7 @@ Millionnaire, « Recommencer » repart de la première question, dans le nouvel 
 <h4>⏱️ Durée par question</h4>
 <p>Examen et Millionnaire. En secondes par question, arrondies aux 5 secondes supérieures ; vide ou 0 : pas de
 chronomètre. Le survol du réglage dit la durée totale. Le temps restant
-s'affiche en haut de la page, en orange puis en rouge vers la fin. L'option 📄 décide du reste :</p>
+s'affiche en haut de la page, en orange puis en rouge, et plus grand, vers la fin. L'option 📄 décide du reste :</p>
 <table class="aide-table">
   <tr><th></th><th>Tout affiché</th><th>📄 Question par question</th></tr>
   <tr><td>Temps</td><td>un seul chronomètre : durée × nombre de questions reçues (30 s pour 20 questions : 10 min)</td><td>la durée, pour chaque question</td></tr>
@@ -244,7 +244,8 @@ carte pour afficher les énoncés normalement.</p>
   <tr><td>Auto-corrigés persistants</td><td>questions auto et semi</td><td>comme « Intitulés persistants »</td></tr>
   <tr><td>Auto-corrigés temporaires</td><td>questions auto et semi</td><td>comme « Intitulés temporaires »</td></tr>
 </table>
-<p>En temporaire, la page ne bouge pas : la fenêtre se cale sur le bas de l'énoncé masqué et s'agrandit vers le haut, les réponses restant visibles, et
+<p>Un énoncé masqué garde sa place, images comprises : la page ne bouge pas à la lecture. En temporaire, la fenêtre s'affiche
+à cet endroit, une image plus haute que l'écran étant réduite pour y tenir, et
 ne s'ouvre qu'après un court arrêt du pointeur — un balayage de la souris ne révèle rien. Sur
 tablette, un toucher l'ouvre et un toucher ailleurs la ferme.</p>
 <p>Un énoncé masqué est <strong>retiré de la page</strong>, pas seulement flouté : un agent ne

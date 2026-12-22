@@ -733,6 +733,7 @@
     display: flex;
     flex-direction: column;
     align-items: center;
+    justify-content: center;   /* sa hauteur est celle de l'énoncé caché (reserver, chapterAntiIA.js) */
     gap: 0.2rem;
     padding: 0.9rem 1rem;
     border: 2px dashed #b8c4d0;
@@ -790,6 +791,18 @@
     text-align: left;
 }
 
+/* L'énoncé le temps d'être mesuré (reserver, chapterAntiIA.js) : jamais peint, et hors du flux pour que la page ne
+   bouge pas. */
+.anti-ia-gabarit {
+    position: absolute;
+    bottom: 0;
+    visibility: hidden;
+}
+
+.anti-ia-gabarit.anti-ia-fenetre {
+    min-height: 0;
+}
+
 /* La carte coupe ce qui déborde (style.css, coins arrondis) : fenêtre ouverte, elle la
    laisse dépasser, sinon la fin d'un long énoncé restait sous son bord. La hauteur de la
    fenêtre est bornée à l'écran par chapterAntiIA.js. */
@@ -810,6 +823,7 @@
 @media print {
     .anti-ia-fenetre { display: none !important; }
     .anti-ia-voile::after { content: " (non imprimable)"; }
+    .anti-ia-voile { min-height: 0 !important; }   /* pas de grand cadre vide sur le papier */
 }
 
 /* Filigrane nominatif et daté sous l'énoncé affiché (fenêtre ou affichage en place) :
@@ -849,10 +863,17 @@
     font-weight: 700;
     font-variant-numeric: tabular-nums;
     box-shadow: 0 2px 8px rgba(0,0,0,0.2);
+    transform-origin: right 40%;
+    transition: transform 0.4s ease, background-color 0.4s ease;
 }
 
 .chrono-chapitre.chrono-bientot { background: #b45309; }
-.chrono-chapitre.chrono-fin { background: #b91c1c; }
+
+/* Fin du temps : il passe au rouge et grossit. Par une échelle, pour que la page ne bouge pas ; elle tient dans la
+   marge du dessous et au bord de l'écran. */
+.chrono-chapitre.chrono-fin { background: #b91c1c; transform: scale(1.5); }
+
+@media (prefers-reduced-motion: reduce) { .chrono-chapitre { transition: none; } }
 
 /* Le défilement vers une étape ne la glisse pas sous le temps restant. */
 .chrono-actif .question-section,
