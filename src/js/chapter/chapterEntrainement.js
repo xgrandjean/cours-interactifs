@@ -416,13 +416,20 @@
         return Array.isArray(q.correctAnswers) ? q.correctAnswers.join(' ou ') : String(q.correctAnswers);
     }
 
-    /** L'énoncé en texte brut (balises ôtées, espaces resserrés) ; '' s'il n'y en a pas. */
+    /**
+     * L'énoncé en texte brut ; '' s'il n'y en a pas. questionText est publié tel que saisi, en
+     * Markdown : ses marques (**gras**, ```code```) et ses repères d'images ([image 1]) ne se lisent
+     * pas (constaté le 22/12/2026). DOMParser : rien ne se charge ni ne s'exécute.
+     */
     function enonceBrut(q) {
-        const html = q && (q.questionText || q.text || '');
-        if (!html) return '';
-        const tmp = document.createElement('div');
-        tmp.innerHTML = String(html);
-        return (tmp.textContent || '').replace(/\s+/g, ' ').trim();
+        const source = String((q && (q.questionText || q.text)) || '').replace(/\[image\s+\d+\]/gi, ' ');
+        if (!source.trim()) return '';
+        let html = source;
+        try {
+            if (window.marked?.parse) html = window.marked.parse(source, { async: false });
+        } catch (_) { /* Markdown illisible : le texte tel que saisi */ }
+        const doc = new DOMParser().parseFromString(html, 'text/html');
+        return (doc.body.textContent || '').replace(/\s+/g, ' ').trim();
     }
 
     /** Début de l'énoncé : un bilan est concis, le texte entier reste au survol. */

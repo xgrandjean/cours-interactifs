@@ -104,6 +104,8 @@
 
 .student-details {
     display: flex;
+    flex-wrap: wrap;
+    gap: 0.75rem 1rem;
     align-items: center;
     justify-content: space-between;
     width: 100%;
@@ -135,9 +137,12 @@
     padding: 0.5rem 1rem;
 }
 
+/* Trois boutons ne tiennent pas sur un téléphone : ils passent à la ligne, sinon la page
+   entière s'élargit et « Se déconnecter » sort de l'écran. */
 .student-details .chapter-nav {
     display: flex;
-    gap: 1rem;
+    flex-wrap: wrap;
+    gap: 0.5rem 1rem;
 }
 
 .chapter-progress-circle {
@@ -911,6 +916,15 @@
 /* Un tableau large défile dans son propre cadre : la page, elle, ne défile jamais
    horizontalement. */
 .content-box {
+    overflow-x: auto;
+}
+
+/* Un bloc de code long défile dans son propre cadre. Dans une question, .question-box coupe
+   ce qui dépasse (coins arrondis) : sans cela, la fin de la ligne était illisible au téléphone. */
+.content-box pre,
+.question-text pre,
+.hint-content pre {
+    max-width: 100%;
     overflow-x: auto;
 }
 
