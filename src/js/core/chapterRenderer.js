@@ -146,6 +146,14 @@ export class ChapterRenderer {
             }
         }
 
+        // ── ⏱️ Épreuve chronométrée : sa durée, avant d'ouvrir (chapter/chapterChrono.js) ──
+        const dureeEl = document.getElementById(`chapter-duree-${chapterId}`);
+        if (dureeEl) {
+            const duree = window.ChapterChrono?.libelleCarte(chapterProgress, chapterConfig) || '';
+            dureeEl.textContent = duree;
+            dureeEl.hidden = !duree;
+        }
+
         // ── Date limite de l'élève ─────────────────────────────────────────────
         // Elle ne verrouille rien (getExamContext.js) : passée, le chapitre reste ouvert et le
         // rendu sera marqué en retard. Une fois rendu, l'état du chapitre suffit. Les mots sont
@@ -233,6 +241,7 @@ export class ChapterRenderer {
                 </div>
 
                 <div id="chapter-${chapter.id}-status"></div>
+                <div class="chapter-duree" id="chapter-duree-${chapter.id}" hidden></div>
                 <div class="chapter-deadline" id="chapter-deadline-${chapter.id}" hidden></div>
 
                 <button class="btn btn-primary" data-href="${chapter.id}">

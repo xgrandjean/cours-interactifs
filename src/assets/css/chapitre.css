@@ -767,20 +767,19 @@
 }
 
 /* Niveau temporaire : l'énoncé s'affiche dans une fenêtre posée sur le voile, sans rien
-   décaler — elle recouvre ce qui suit le temps de la lecture. */
+   décaler — elle recouvre ce qui précède, les réponses restent visibles. */
 .anti-ia-masque {
     position: relative;
 }
 
 .anti-ia-fenetre {
     position: absolute;
-    top: 0;
+    bottom: 0;             /* calée sur le bas du voile : placerFenetre, chapterAntiIA.js */
     left: 0;
     right: 0;
     z-index: 50;
     box-sizing: border-box;
     min-height: 100%;      /* couvre au moins tout le voile, même pour un énoncé court */
-    max-height: 60vh;
     overflow-y: auto;
     padding: 0.9rem 1rem;
     background: white;

@@ -2236,6 +2236,7 @@ window.ProgressManager = {
     relireVersionPubliee,
     dateDuRendu,
     dateLimiteDuChapitre,
+    dureeAFiger,
     initQuestion,
     getOrCreateStudentProgress,
     ensureChapterInitialized,

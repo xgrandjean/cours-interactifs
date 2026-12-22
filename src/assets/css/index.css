@@ -519,6 +519,17 @@ body {
    neutre au-delà de 15 jours, vert pâle de 8 à 15 jours, vert moyen de 2 à 7 jours, vert
    moyen qui pulse la veille, vert plein qui pulse le jour même. Le texte dit le compte à
    rebours : la couleur le renforce, elle ne le remplace pas (daltonisme, écrans de salle). */
+/* ⏱️ Épreuve chronométrée (core/chapterRenderer.js). */
+.chapter-duree {
+    margin: 0.5rem 0;
+    color: #2c3e50;
+    font-size: 0.9rem;
+    font-weight: 600;
+    text-align: center;
+}
+
+.chapter-duree[hidden] { display: none; }
+
 .chapter-deadline {
     font-size: 0.85rem;
     font-weight: 600;

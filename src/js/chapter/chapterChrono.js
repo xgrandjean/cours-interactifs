@@ -81,6 +81,35 @@ const ChapterChrono = (() => {
         return Math.max(heure, base.heure + (c - base.compteur));
     }
 
+    /**
+     * La durée, pour la carte du chapitre à l'accueil de l'élève (core/chapterRenderer.js) : celle
+     * figée s'il a commencé, sinon celle du réglage. null : rien à dire (pas de chronomètre, copie
+     * rendue ou renvoyée pour reprise). « Max » n'est écrit que s'il est vrai : question par question, les
+     * questions rédigées ne sont pas chronométrées, et l'arrondi peut dépasser la durée réglée.
+     */
+    function libelleCarte(progression, config) {
+        const pm = window.ProgressManager;
+        const commence = progression?.frozenAt != null;
+        const minutes = Number(commence ? progression.frozenDureeMinutes : pm?.dureeAFiger?.(config)) || 0;
+        if (!(minutes > 0) || (progression?.submissionStatus || 'not_submitted') !== 'not_submitted') return null;
+        const titre = '⏱️ Épreuve chronométrée : ';
+        // Abrégé : la carte est étroite.
+        const court = t => enClair(t).replace(/minutes?/, 'min').replace('secondes', 's');
+        const valide = window.isQuestionValid || (() => true);
+        const questions = (commence ? pm.questionsDuChapitre(config, progression) : (config.questions || [])).filter(valide);
+        const tirees = Math.floor(Number(config.nombreQuestions)) || 0;
+        const nombre = !commence && tirees > 0 ? Math.min(tirees, questions.length) : questions.length;
+        if (config.questionParQuestion !== true || nombre + (Number(config.courseCount) || 0) < 2) {
+            return titre + court(minutes * 60) + ' max';
+        }
+        const secondes = secondesParQuestion(minutes, nombre);
+        const ouvertes = questions.filter(q => q.type === 'ouverte').length;
+        if (!secondes || ouvertes === questions.length) return null;
+        return ouvertes
+            ? `${titre}${court(secondes)} par question, hors questions rédigées`
+            : `${titre}${court(secondes * nombre)} max, ${court(secondes)} par question`;
+    }
+
     // ------------------------------------------------------------------------
     // DÉCISION
     // ------------------------------------------------------------------------
@@ -396,6 +425,7 @@ const ChapterChrono = (() => {
         MODES,
         secondesParQuestion,
         formater,
+        libelleCarte,
         estConcerne,
         sansRetour,
         globalEcoule,

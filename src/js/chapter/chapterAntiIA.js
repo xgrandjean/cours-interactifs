@@ -16,7 +16,7 @@
 //   auto-temporaire   auto et semi           comme tous-temporaire
 //
 // La fenêtre du niveau temporaire ne décale rien : la page garde sa mise en page, la
-// fenêtre recouvre ce qui suit le temps de la lecture. Elle ne s'ouvre qu'après un
+// fenêtre, calée sur le bas du voile, recouvre ce qui précède (placerFenetre). Elle ne s'ouvre qu'après un
 // court délai de survol (DELAI_SURVOL_MS) : un balayage de la souris — enregistrement
 // vidéo de l'écran, agent qui déplace le pointeur — ne révèle rien ; l'apprenant qui
 // lit ne le remarque pas. Clic, focus et toucher sont des gestes : immédiats. Sur
@@ -445,30 +445,62 @@ const ChapterAntiIA = (() => {
         poserFiligrane(element);
         texte.appendChild(element);
         // La carte de la question (.question-box) coupe ce qui déborde, pour ses coins
-        // arrondis : la fin d'un long énoncé tombait sous son bord, hors d'atteinte même en
-        // faisant défiler la fenêtre (MARY-DELIN Teddy, Blind P100, 05/11/2026). Le temps de
-        // la lecture, la carte laisse déborder (chapitre.css), et la fenêtre ne descend pas
-        // plus bas que l'écran : sa barre de défilement mène toujours à la dernière ligne.
-        // Question au bas de l'écran : peu de place dessous, elle s'ouvre vers le haut.
+        // arrondis : le temps de la lecture, elle laisse déborder (chapitre.css).
         section.classList.add('anti-ia-fenetre-ouverte');
-        const cadre = texte.getBoundingClientRect();
-        const placeDessous = window.innerHeight - cadre.top - 12;
-        // Vers le haut, le bas de la fenêtre se cale sur le bas du voile, ou sur le bas de
-        // l'écran quand le voile le dépasse.
-        const basVisible = Math.min(cadre.bottom, window.innerHeight - 12);
-        const placeDessus = basVisible - 12;
-        const versLeHaut = placeDessous < 240 && placeDessus > placeDessous;
-        if (versLeHaut) {
-            element.style.top = 'auto';
-            element.style.bottom = Math.round(cadre.bottom - basVisible) + 'px';
-        }
-        element.style.maxHeight = Math.round(Math.min(window.innerHeight * 0.6,
-            Math.max(160, versLeHaut ? placeDessus : placeDessous))) + 'px';
+        placerFenetre(texte, element);
+        // Une image pas encore chargée n'a pas de hauteur : on replace à son arrivée.
+        element.querySelectorAll('img').forEach(image => {
+            if (!image.complete) image.addEventListener('load', () => placerFenetre(texte, element), { once: true });
+        });
         // Lecture d'écran : le voile, qui a le focus, désigne la fenêtre qu'il a ouverte.
         texte.querySelector('.anti-ia-voile')?.setAttribute('aria-describedby', element.id);
 
         fenetre = { section, element };
         neutraliserPressePapiers();
+    }
+
+    /**
+     * Le bas de la fenêtre se cale sur le bas du voile et elle grandit vers le HAUT, jusqu'au
+     * haut de l'écran : les réponses, dessous, restent visibles pendant la lecture (demande de
+     * l'utilisateur, 22/12/2026). Une grande image est réduite pour y tenir entière, sans perdre
+     * plus de 40 % de sa hauteur. Si cela ne suffit pas (question en haut de l'écran), la
+     * fenêtre part du haut de l'écran et descend sous le voile, jusqu'au bas de l'écran au plus ;
+     * au-delà, sa barre de défilement mène toujours à la dernière ligne.
+     */
+    function placerFenetre(texte, element) {
+        const MARGE = 12;
+        const images = [...element.querySelectorAll('img')];
+        images.forEach(image => { image.style.maxHeight = ''; });
+        element.style.top = 'auto';
+        element.style.maxHeight = 'none';
+
+        const cadre = texte.getBoundingClientRect();
+        // Le temps restant ⏱️, collé en haut de l'écran, n'est pas recouvert.
+        const chrono = document.getElementById('chrono-chapitre')?.getBoundingClientRect();
+        const haut = chrono && chrono.top >= 0 && chrono.top < 80 ? chrono.bottom + 6 : MARGE;
+        const basEcran = window.innerHeight - MARGE;
+        const basVoile = Math.min(cadre.bottom, basEcran);
+
+        const hauteur = () => element.offsetHeight;
+        const hauteursImages = images.map(image => image.offsetHeight);
+        /** Réduit les images d'un même facteur pour tenir dans `place` ; false si c'est trop. */
+        const ajuster = (place, facteurMin) => {
+            const total = hauteursImages.reduce((somme, h) => somme + h, 0);
+            const exces = hauteur() - place;
+            if (exces <= 0) return true;
+            const facteur = total ? (total - exces) / total : 0;
+            if (facteur < facteurMin) return false;
+            images.forEach((image, i) => { image.style.maxHeight = Math.floor(hauteursImages[i] * facteur) + 'px'; });
+            return true;
+        };
+
+        let bas = basVoile;
+        if (!ajuster(basVoile - haut, 0.6)) {
+            ajuster(basEcran - haut, 0.3);
+            bas = Math.max(basVoile, Math.min(basEcran, haut + hauteur()));
+        }
+        element.style.bottom = Math.round(cadre.bottom - bas) + 'px';
+        element.style.maxHeight = Math.max(120, Math.round(bas - haut)) + 'px';
     }
 
     function fermerFenetre() {

@@ -220,7 +220,7 @@ s'affiche en haut de la page, en orange puis en rouge vers la fin. L'option 📄
   <tr><td>Retour en arrière</td><td>libre</td><td>impossible</td></tr>
   <tr><td>Fin du temps</td><td>la copie est rendue automatiquement, avec ce qui est saisi</td><td>Examen : la réponse saisie est gardée et la question suivante s'affiche ; après la dernière, la copie est rendue. Millionnaire : comme une mauvaise réponse, recommencer ou rendre</td></tr>
 </table>
-<p>L'apprenant est prévenu à l'ouverture ; les questions n'apparaissent, et le temps ne part, qu'à la
+<p>La carte du chapitre annonce la durée à l'apprenant avant qu'il n'ouvre. Il est prévenu de nouveau à l'ouverture ; les questions n'apparaissent, et le temps ne part, qu'à la
 fermeture de cette fenêtre. Le temps <strong>court même page fermée</strong> : en global, rouvrir le
 chapitre après la fin rend la copie aussitôt. Tant que l'apprenant ne revient pas, elle reste « en
 cours ». En Millionnaire, « Recommencer » remet le chronomètre à neuf, et recharger la page compte une
@@ -243,7 +243,7 @@ carte pour afficher les énoncés normalement.</p>
   <tr><td>Auto-corrigés persistants</td><td>questions auto et semi</td><td>comme « Intitulés persistants »</td></tr>
   <tr><td>Auto-corrigés temporaires</td><td>questions auto et semi</td><td>comme « Intitulés temporaires »</td></tr>
 </table>
-<p>En temporaire, la page ne bouge pas : la fenêtre recouvre ce qui suit le temps de la lecture, et
+<p>En temporaire, la page ne bouge pas : la fenêtre se cale sur le bas de l'énoncé masqué et s'agrandit vers le haut, les réponses restant visibles, et
 ne s'ouvre qu'après un court arrêt du pointeur — un balayage de la souris ne révèle rien. Sur
 tablette, un toucher l'ouvre et un toucher ailleurs la ferme.</p>
 <p>Un énoncé masqué est <strong>retiré de la page</strong>, pas seulement flouté : un agent ne
